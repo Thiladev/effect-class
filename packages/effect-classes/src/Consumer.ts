@@ -11,7 +11,7 @@ export const init: unique symbol = Symbol.for("@effect-classes/Consumer/init")
 export type init = typeof init
 
 
-export interface Class<S, I = Class.Fields<S>> {
+export interface Class<S, I = Instance<S, any, any>> {
     readonly [spec]: S
     new(fields: Class.Fields<S>): I
 
@@ -24,6 +24,10 @@ export interface Class<S, I = Class.Fields<S>> {
         this: Self,
         spec: Class.with_.NoOverlap<S, S2>,
     ): Class.with_.Result<Self, S & S2, Class.Fields<S2>>
+}
+
+export type Instance<S, E, R> = Class.Fields<S> & {
+    [init]?(...args: Class.Args<S>): Effect.Effect<void, E, R>
 }
 
 export declare namespace Class {
@@ -52,7 +56,7 @@ export declare namespace Class {
 interface AnyClass {
     [spec]: Class.Spec
     new(fields: Class.Fields<Class.Spec>): {
-        [init]?: () => Effect.Effect<unknown, unknown, unknown>
+        [init]?(...args: any): Effect.Effect<unknown, unknown, unknown>
     }
 }
 
@@ -66,7 +70,7 @@ const make = Effect.fnUntraced(function*(this: AnyClass, ...args: any[]) {
 
     const hook = instance[init]
     if (typeof hook === "function") {
-        const once = yield* Effect.cached(hook.call(instance))
+        const once = yield* Effect.cached(hook.call(instance, ...args))
         Object.defineProperty(instance, init, {
             value: () => once,
             writable: false,
