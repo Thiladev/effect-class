@@ -65,7 +65,7 @@ const make = Effect.fnUntraced(function*(this: AnyClass) {
 })
 
 function with_(this: AnyClass, extra: Class.Spec) {
-    const overlap = Object.keys(extra).filter((k) => k in this[SpecTypeId])
+    const overlap = Object.keys(extra).filter(k => k in this[SpecTypeId])
     if (overlap.length > 0)
         throw new Error(`Already captured by ${this.name || "the parent class"}: ${overlap.join(", ")}`)
 
