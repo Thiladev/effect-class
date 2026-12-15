@@ -1,36 +1,47 @@
 import { Effect } from "effect"
 
 
-export const SpecTypeId: unique symbol = Symbol.for("@effect-classes/Consumer/Spec")
-export type SpecTypeId = typeof SpecTypeId
+// export const SpecTypeId: unique symbol = Symbol.for("@effect-classes/Consumer/Spec")
+// export type SpecTypeId = typeof SpecTypeId
+
+export const spec: unique symbol = Symbol.for("@effect-classes/Consumer/spec")
+export type spec = typeof spec
 
 export const init: unique symbol = Symbol.for("@effect-classes/Consumer/init")
 export type init = typeof init
 
 
-export interface Class<S, E, R, I = Class.Fields<S>> {
-    readonly [SpecTypeId]: S
+export interface Class<S, I = Class.Fields<S>> {
+    readonly [spec]: S
     new(fields: Class.Fields<S>): I
 
     make<T>(
         this: new(fields: Class.Fields<S>) => T,
-    ): Effect.Effect<T, E | Class.InitError<T>, R | Class.InitServices<T>>
+        ...args: Class.Args<S>
+    ): Effect.Effect<T, Class.SpecError<S> | Class.InitError<T>, Class.SpecServices<S> | Class.InitServices<T>>
 
     with<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.Spec>(
         this: Self,
         spec: Class.with_.NoOverlap<S, S2>,
-    ): Class.with_.Result<Self, S & S2, E | Effect.Error<S2[keyof S2]>, R | Effect.Services<S2[keyof S2]>, Class.Fields<S2>>
+    ): Class.with_.Result<Self, S & S2, Class.Fields<S2>>
 }
 
 export declare namespace Class {
-    export type Spec = Record<string | number | symbol, Effect.Effect<any, any, any>>
-    export type Fields<S> = { readonly [K in keyof S]: Effect.Success<S[K]> }
+    export type Members = Record<string | number | symbol, Effect.Effect<any, any, any>>
+    export type Spec = (...args: any[]) => Members | Members
+
+    export type Resolved<S> = S extends (...args: any[]) => infer R ? R : S
+    export type Args<S> = S extends (...args: infer A) => any ? A : []
+    export type Fields<S> = { readonly [K in keyof Resolved<S>]: Effect.Success<Resolved<S>[K]> }
+    export type SpecError<S> = Effect.Error<Resolved<S>[keyof Resolved<S>]>
+    export type SpecServices<S> = Effect.Services<Resolved<S>[keyof Resolved<S>]>
+
     export type InitError<T> = T extends { [init](): Effect.Effect<infer _A, infer E, infer _R> } ? E : never
     export type InitServices<T> = T extends { [init](): Effect.Effect<infer _A, infer _E, infer R> } ? R : never
 
     export namespace with_ {
-        export type Result<Self extends abstract new(...args: any) => any, S, E, R, Added> =
-            & Class<S, E, R, InstanceType<Self> & Added>
+        export type Result<Self extends abstract new(...args: any) => any, S, Added> =
+            & Class<S, InstanceType<Self> & Added>
             & Omit<Self, "prototype" | "make" | "with">
 
         export type NoOverlap<S, S2> = S2 & { readonly [K in keyof S & keyof S2]: never }
@@ -39,14 +50,18 @@ export declare namespace Class {
 
 
 interface AnyClass {
-    [SpecTypeId]: Class.Spec
+    [spec]: Class.Spec
     new(fields: Class.Fields<Class.Spec>): {
         [init]?: () => Effect.Effect<unknown, unknown, unknown>
     }
 }
 
-const make = Effect.fnUntraced(function*(this: AnyClass) {
-    const fields = yield* Effect.all(this[SpecTypeId])
+const make = Effect.fnUntraced(function*(this: AnyClass, ...args: any[]) {
+    const fields = yield* Effect.all(
+        typeof this[spec] === "function"
+            ? this[spec](...args)
+            : this[spec]
+    )
     const instance = new this(fields)
 
     const hook = instance[init]
@@ -65,18 +80,19 @@ const make = Effect.fnUntraced(function*(this: AnyClass) {
 })
 
 function with_(this: AnyClass, extra: Class.Spec) {
-    const overlap = Object.keys(extra).filter(k => k in this[SpecTypeId])
-    if (overlap.length > 0)
-        throw new Error(`Already captured by ${this.name || "the parent class"}: ${overlap.join(", ")}`)
-
-    const merged = { ...this[SpecTypeId], ...extra }
+    const parent = this[spec]
     return class extends this {
-        static override [SpecTypeId] = merged
+        static override [spec] = (...args: any[]) => ({
+            ...resolve(parent, args),
+            ...resolve(extra, args),
+        })
     }
 }
 
+const resolve = (spec: Class.Spec, args: any[]) => typeof spec === "function" ? spec(args) : spec
+
 class Root {
-    static [SpecTypeId]: Class.Spec = {}
+    static [spec] = {} as Class.Spec
     static make = make
     static with = with_
 
@@ -94,4 +110,4 @@ class Root {
 
 export const uses = <const S extends Class.Spec>(
     spec: S,
-): Class<S, Effect.Error<S[keyof S]>, Effect.Services<S[keyof S]>> => Root.with(spec) as any
+): Class<S> => Root.with(spec) as any
