@@ -28,7 +28,7 @@ export interface Class<S, I = Class.Fields<S>> {
 
 export declare namespace Class {
     export type Members = Record<string | number | symbol, Effect.Effect<any, any, any>>
-    export type Spec = (...args: any[]) => Members | Members
+    export type Spec = Members | ((...args: any[]) => Members)
 
     export type Resolved<S> = S extends (...args: any[]) => infer R ? R : S
     export type Args<S> = S extends (...args: infer A) => any ? A : []
@@ -89,10 +89,10 @@ function with_(this: AnyClass, extra: Class.Spec) {
     }
 }
 
-const resolve = (spec: Class.Spec, args: any[]) => typeof spec === "function" ? spec(args) : spec
+const resolve = (spec: Class.Spec, args: any[]) => typeof spec === "function" ? spec(...args) : spec
 
 class Root {
-    static [spec] = {} as Class.Spec
+    static [spec]: Class.Spec = {}
     static make = make
     static with = with_
 
