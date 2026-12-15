@@ -1,176 +1,101 @@
 # effect-classes
 
-Write [Effect](https://effect.website) service implementations as classes.
-
-The usual way to implement an Effect service is a `make` effect that yields its
-dependencies, declares a pile of nested functions and returns an object. That is
-fine for small services and gets tedious as they grow. `effect-classes` lets you
-write the implementation as a class instead: dependencies are captured once and
-become readonly fields, methods use `this`, helpers can be `private`, and the
-service shape is inferred from the class.
-
-```ts
-import { Context, Effect, Layer, Ref } from "effect"
-import { Consumer } from "effect-classes"
-
-class UserRepoImpl extends Consumer.uses({
-  sql: Sql,          // a service: resolved from the context
-  hits: Ref.make(0)  // any Effect: run when the instance is made
-}) {
-  readonly findById = Effect.fn("UserRepo.findById")({ self: this }, function*(id: string) {
-    yield* Ref.update(this.hits, (n) => n + 1)
-    const rows = yield* this.sql.query(`select * from users where id = ${id}`)
-    return this.toUser(rows[0])
-  })
-
-  private toUser(row: Row) {
-    return { id: row.id, name: row.name }
-  }
-}
-
-class UserRepo extends Context.Service<UserRepo, Consumer.Public<UserRepoImpl>>()("app/UserRepo") {}
-
-const UserRepoLive = Layer.effect(UserRepo, UserRepoImpl.make())
-//    ^? Layer<UserRepo, never, Sql>
-```
-
-Requires `effect` 4.
+`effect-classes` provides helpers for using TypeScript class syntax with [Effect](https://effect.website/).
 
 ## Installation
 
+The package requires Effect 4.
+
 ```sh
-bun add effect-classes
-# or: npm install effect-classes / pnpm add effect-classes
+bun add effect-classes effect@^4
 ```
 
-## Guide
+## Consumer
 
-### Capturing dependencies
+`Consumer` helps you build classes with effectful fields and lifecycles.
 
-`Consumer.uses({ ... })` returns a base class. Each entry of the object becomes a
-readonly field on instances:
+Extend `Consumer.uses({...})` with a record of service tags and Effects. The resulting class has a static `make()` Effect that resolves those inputs, installs the results as readonly fields during construction, and runs the optional public `[Consumer.init]()` hook once per instance.
 
-- a **service key** (`Sql`) gives the service (`this.sql`),
-- any **Effect** (`Ref.make(0)`, `Config.String("URL")`, `Effect.acquireRelease(...)`)
-  gives its result, computed when the instance is made.
+This mimics the dependency injection pattern common in object-oriented code. The class declares which services it needs, and `make()` resolves them from the Effect context.
 
-The fields are readonly in the types and at runtime (non-writable, non-configurable).
-They are set before your field initializers run, so initializers can already use them.
+### Example
 
-### Making instances
-
-`Impl.make()` is an Effect that resolves the captures and builds an instance of the
-class it is called on. Its error and requirement types are inferred from what was
-captured. Feed it to `Layer.effect`, or call it directly.
-
-In tests you can skip Effect entirely and inject plain values:
+`Countdown` captures the built-in clock and creates a fresh completion signal. Its init hook starts a three-second timer that is cancelled if the scope closes early. The program supplies a test clock so it can advance time immediately.
 
 ```ts
-const repo = new UserRepoImpl({ sql: fakeSql, hits: await Effect.runPromise(Ref.make(0)) })
-```
+import { Clock, Deferred, Duration, Effect } from "effect"
+import { TestClock } from "effect/testing"
+import { Consumer } from "effect-classes"
 
-### Methods
+class Countdown extends Consumer.uses({
+    clock: Clock.Clock,
+    done: Deferred.make<void>(),
+}) {
+    [Consumer.init]() {
+        return Effect.forkScoped(
+            this.clock.sleep(Duration.seconds(3)).pipe(
+                Effect.andThen(Deferred.succeed(this.done, undefined)),
+            ),
+            { startImmediately: true },
+        )
+    }
 
-Write the public API as `Effect.fn` fields bound with `{ self: this }`:
-
-```ts
-readonly findById = Effect.fn("UserRepo.findById")({ self: this }, function*(id: string) {
-  // `this` is the instance
-})
-```
-
-They keep their tracing spans and survive destructuring
-(`const { findById } = yield* UserRepo`). Ordinary `private` methods are fine for helpers.
-
-### The service shape
-
-`Consumer.Public<Impl>` is the type to give `Context.Service`: the public members of
-the class, without the captured fields, the init hook, or `private`/`protected`
-members. A test double only has to implement that shape:
-
-```ts
-const UserRepoTest = Layer.succeed(UserRepo, {
-  findById: (id) => Effect.succeed({ id, name: "test" })
-})
-```
-
-### Subclassing and `with`
-
-`make` builds whichever class it is called on, so subclasses work as expected, and a
-subclass can override a single method of a real implementation (a partial test
-double, for instance).
-
-To capture more in a subclass, extend `Parent.with({ ... })`:
-
-```ts
-class CachedUserRepoImpl extends UserRepoImpl.with({ cache: Cache }) {
-  override readonly findById = ...  // this.cache, this.sql, this.hits are all here
+    readonly wait = Deferred.await(this.done)
 }
-// CachedUserRepoImpl.make(): Effect<CachedUserRepoImpl, never, Sql | Cache>
+
+const program = Effect.gen(function*() {
+    const countdown = yield* Countdown.make()
+    yield* TestClock.adjust("3 seconds")
+    yield* countdown.wait
+    yield* Effect.log("Go!")
+}).pipe(
+    Effect.scoped,
+    Effect.provide(TestClock.layer()),
+)
+
+const result = await Effect.runPromise(program)
 ```
 
-`with` keeps the parent's statics, works on abstract classes, and refuses a name the
-parent already captured (in the types and at runtime).
+Errors and requirements from the fields and init hook appear in the type of `make()`. In this example, `Effect.scoped` supplies the scope needed by `Effect.forkScoped`.
 
-### Setup: `Consumer.init`
+Use `Parent.with({...})` to add effectful fields in a subclass. If you already have the resolved values, `new Class({...})` injects them directly and skips the hook.
 
-Effectful setup (forking a background fiber, registering a finalizer, warming a
-cache) goes in a method under the `Consumer.init` symbol. `make` runs it on the new
-instance before returning it:
+### With `Effect.fn`
 
 ```ts
-class UserRepoImpl extends Consumer.uses({ sql: Sql }) {
-  [Consumer.init]() {
-    return Effect.gen({ self: this }, function*() {
-      yield* Effect.forkScoped(this.refreshLoop())
-      yield* Effect.addFinalizer(() => Effect.log("UserRepo closed"))
+class UserRepo extends Consumer.uses({
+    db: Db,
+    hits: Ref.make(0),
+}) {
+    readonly [Consumer.init] = Effect.fn("UserRepo.init")({ self: this }, function*() {
+        yield* Effect.log("UserRepo ready")
+        yield* Effect.addFinalizer(() => Effect.log("UserRepo cleaned up"))
     })
-  }
-  // ...
+
+    readonly findById = Effect.fn("UserRepo.findById")({ self: this }, function*(id: string) {
+        yield* Ref.update(this.hits, (n) => n + 1)
+        return yield* this.db.find(id)
+    })
+
+    readonly stats = Ref.get(this.hits).pipe(
+        Effect.map((hits) => ({ hits })),
+    )
 }
-// UserRepoImpl.make(): Effect<UserRepoImpl, never, Sql | Scope>
 ```
 
-- Its errors and requirements are added to `make()`'s type. When it uses a `Scope`,
-  `Layer.effect` provides one: the layer's lifetime.
-- It runs once per instance: calling it again replays the first outcome.
-- It is left out of `Consumer.Public`, so services never expose it.
-- A subclass extends it with `override [Consumer.init]() { return Effect.andThen(super[Consumer.init](), ...) }`.
-  It can also be declared as a field (`[Consumer.init] = Effect.fn(...)(...)`), but then
-  subclasses cannot call `super`.
+### Build a service from a class
 
-Things to know:
+One especially useful application of `Consumer` is writing Effect service implementations as classes. A closure-based service factory returns functions that close over shared dependencies and state. With a class, those values become fields that methods access through `this`, and `Layer.effect` can build the service directly from `make()`.
 
-- **Semicolons.** Without semicolons, a computed member right after a field is parsed
-  as an index into the field's value:
+```ts
+import { Context, Layer } from "effect"
 
-  ```ts
-  readonly a = () => "a"
-  [Consumer.init]() { ... }   // parsed as  "a"[Consumer.init]() { ...  → syntax error
-  ```
+class UserRepoService extends Context.Service<
+    UserRepoService,
+    Pick<UserRepo, "findById" | "stats">
+>()("example/UserRepo") {}
 
-  Put `[Consumer.init]` first in the class body, or after a method.
-- **Keep it public.** If it is `protected` or `private`, TypeScript cannot see its type
-  from `make`, and its errors and requirements go untracked.
-- **Overrides cannot widen it.** TypeScript requires an override to be compatible with
-  the method it overrides, so a subclass's hook cannot add errors, requirements or a
-  `Scope` the parent's hook does not have. Capture dependencies as fields instead of
-  yielding them inside the hook, and if a base class is meant to be extended, declare
-  its hook's return type wide enough, e.g. `[Consumer.init](): Effect.Effect<void, SetupError, Scope.Scope>`.
-
-## Caveats
-
-- `make` and `with` are statics of every consumer class: do not declare your own.
-- A custom constructor must keep the `(fields)` signature and call `super(fields)`.
-  Field initializers are usually enough.
-- A field of your own cannot reuse the name of a captured field.
-
-## Development
-
-```sh
-bun install
-bun test           # runtime tests
-bun run lint:tsc   # type checks, including the type-level tests
-bun run lint:biome
-bun run build
+const UserRepoLive = Layer.effect(UserRepoService, UserRepo.make())
 ```
+
+`UserRepoLive` requires `Db` and supplies the scope for the repository’s cleanup hook.
