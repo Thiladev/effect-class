@@ -8,7 +8,6 @@
   "files": [
     "./README.md",
     "./src/**/*.ts",
-    "!./src/example.ts",
     "./dist/**/*.js",
     "./dist/**/*.js.map",
     "./dist/**/*.d.ts"
