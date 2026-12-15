@@ -1,0 +1,46 @@
+{
+  "name": "effect-classes",
+  "description": "Write Effect service implementations as classes",
+  "version": "0.1.0",
+  "type": "module",
+  "sideEffects": false,
+  "keywords": ["effect", "effect-ts", "services", "dependency-injection", "classes"],
+  "files": [
+    "./README.md",
+    "./src/**/*.ts",
+    "!./src/example.ts",
+    "./dist/**/*.js",
+    "./dist/**/*.js.map",
+    "./dist/**/*.d.ts"
+  ],
+  "repository": {
+    "url": "git+https://github.com/Thiladev/effect-classes.git"
+  },
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./Consumer": {
+      "types": "./dist/Consumer.d.ts",
+      "default": "./dist/Consumer.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "bun test",
+    "lint:tsc": "tsc --noEmit",
+    "lint:biome": "biome lint",
+    "pack": "npm pack",
+    "clean:cache": "rm -rf .turbo tsconfig.tsbuildinfo",
+    "clean:dist": "rm -rf dist",
+    "clean:modules": "rm -rf node_modules"
+  },
+  "peerDependencies": {
+    "effect": "^4.0.0"
+  },
+  "devDependencies": {
+    "effect": "^4.2.1"
+  }
+}

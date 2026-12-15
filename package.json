@@ -1,41 +1,27 @@
 {
-  "name": "effect-classes",
-  "version": "0.1.0",
-  "description": "Write Effect service implementations as classes",
-  "type": "module",
-  "sideEffects": false,
-  "keywords": ["effect", "effect-ts", "services", "dependency-injection", "classes"],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Thiladev/effect-classes.git"
-  },
-  "files": ["dist", "src"],
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./Consumer": {
-      "types": "./dist/Consumer.d.ts",
-      "default": "./dist/Consumer.js"
-    }
-  },
+  "name": "@effect-classes/monorepo",
+  "packageManager": "bun@1.3.14",
+  "private": true,
+  "workspaces": [
+    "./packages/*"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "test": "bun test",
-    "lint:tsc": "tsc --noEmit",
-    "lint:biome": "biome lint",
-    "clean": "rm -rf dist tsconfig.tsbuildinfo",
-    "prepublishOnly": "bun run clean && bun run lint:tsc && bun test && bun run build"
-  },
-  "peerDependencies": {
-    "effect": "^4.0.0"
+    "prepare": "effect-tsgo patch --typescript --no-oxlint",
+    "lint:tsc": "turbo lint:tsc",
+    "lint:biome": "turbo lint:biome",
+    "build": "turbo build",
+    "pack": "turbo pack",
+    "clean:cache": "turbo clean:cache",
+    "clean:dist": "turbo clean:dist",
+    "clean:modules": "turbo clean:modules && rm -rf node_modules"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
+    "@effect/tsgo": "0.36.4",
     "@types/bun": "^1.3.14",
-    "effect": "^4.2.1",
+    "npm-check-updates": "^23.0.0",
+    "npm-sort": "^0.0.4",
+    "turbo": "^2.10.7",
     "typescript": "^7.0.2"
-  },
-  "packageManager": "bun@1.3.14"
+  }
 }
