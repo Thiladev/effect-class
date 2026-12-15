@@ -1,5 +1,5 @@
 import { Context, Effect, Layer, Ref } from "effect"
-import * as Consumer from "./Consumer.js"
+import * as Consumer from "../src/Consumer.js"
 
 
 interface User {
