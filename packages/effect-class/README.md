@@ -12,9 +12,9 @@ bun add effect-class effect@^4
 
 ## Class
 
-`Class` helps you build classes with effectful fields and lifecycles. Extend `Class.of({...})` with a record of effects and service tags. The resulting class has a static `make()` that acts as the class' constructor: it resolves the inputs and installs the results as readonly fields in the new instance.
+`Class` helps you build classes with effectful fields and lifecycles. Extend `Class.of({...})` with a record of effects and service tags. The resulting class gets a static `make()` that acts as the class' constructor: it resolves the inputs and installs the results as readonly fields in the new instance.
 
-Optionally declare a `[Class.init]()` method if you need to add construction-time logic. Its error and requirements channels are reflected by those of `make()`.
+Optionally override the `[Class.init]` getter if you need to add construction-time logic. `[Class.init]` should always return a `Hook`, built using `Hook.make(effect)`. Its error and requirements channels are reflected by those of `make()`.
 
 This mimics the dependency injection pattern commonly found in object-oriented code. The class declares what a fresh instance needs, and `make()` resolves it from the Effect context.
 
@@ -24,28 +24,20 @@ When instantiated using `make()`, `UserRepo` captures the `Db` service and creat
 
 ```ts
 import { Context, Effect, Layer, Ref } from "effect"
-import { Class } from "effect-class"
-
-interface User {
-    readonly id: string
-    readonly name: string
-}
+import { Class, Hook } from "effect-class"
 
 class Db extends Context.Service<Db, {
     readonly find: (id: string) => Effect.Effect<User | undefined>
 }>()("example/Db") {}
 
-const dbLayer = Layer.succeed(Db, {
-    find: (id) => Effect.succeed(id === "1" ? { id, name: "Ada" } : undefined),
-})
-
 class UserRepo extends Class.of({
     db: Db,
     hits: Ref.make(0),
 }) {
-    override [Class.init]() {
+    override get [Class.init]() {
         return Effect.log("UserRepo ready").pipe(
             Effect.andThen(Effect.addFinalizer(() => Effect.log("UserRepo cleaned up"))),
+            Hook.make,
         )
     }
 
@@ -75,26 +67,27 @@ const result = await Effect.runPromise(lookup)
 
 ### Using generators
 
-Use `Effect.fn` for named, traced operations, or `Effect.fnUntraced` if you just want the generator syntax. Pass `{ self: this }` to use the instance inside each generator.
+Use `Effect.fn` for named, traced operations, or `Effect.fnUntraced` if you just want the generator syntax for your methods. Pass `{ self: this }` to use the instance inside each generator. Inside the init hook, simply use `Effect.gen`.
 
 ```ts
 class UserRepo extends Class.of({
     db: Db,
     hits: Ref.make(0),
 }) {
-    override readonly [Class.init] = Effect.fn("UserRepo.init")({ self: this }, function*() {
-        yield* Effect.log("UserRepo ready")
-        yield* Effect.addFinalizer(() => Effect.log("UserRepo cleaned up"))
-    })
+    override get [Class.init]() {
+        return Effect.gen(function*() {
+            yield* Effect.log("UserRepo ready")
+            yield* Effect.addFinalizer(() => Effect.log("UserRepo cleaned up"))
+        }).pipe(
+            Effect.withSpan("UserRepo.init"),
+            Hook.make,
+        )
+    }
 
     readonly findById = Effect.fn("UserRepo.findById")({ self: this }, function*(id: string) {
         yield* Ref.update(this.hits, n => n + 1)
         return yield* this.db.find(id)
     })
-
-    readonly stats = Ref.get(this.hits).pipe(
-        Effect.map((hits) => ({ hits })),
-    )
 }
 ```
 
@@ -122,7 +115,7 @@ Pass a function to `Class.of` when class instantiation depends on arguments. Its
 ```ts
 import { Clock, Deferred, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
-import { Class } from "effect-class"
+import { Class, Hook } from "effect-class"
 
 class Countdown extends Class.of(
     (duration: Duration.Input) => ({
@@ -131,12 +124,11 @@ class Countdown extends Class.of(
         duration: Effect.fromOption(Duration.fromInput(duration)),
     })
 ) {
-    override [Class.init]() {
-        return Effect.forkScoped(
-            this.clock.sleep(this.duration).pipe(
-                Effect.andThen(Deferred.succeed(this.done, undefined)),
-            ),
-            { startImmediately: true },
+    override get [Class.init]() {
+        return this.clock.sleep(this.duration).pipe(
+            Effect.andThen(Deferred.succeed(this.done, undefined)),
+            Effect.forkScoped({ startImmediately: true }),
+            Hook.make,
         )
     }
 
@@ -156,28 +148,21 @@ const program = Effect.gen(function*() {
 await Effect.runPromise(program)
 ```
 
-#### Arguments in the init hook
-
-The init hook can also optionally access the same parameters as the function passed to `Class.of`. With `Countdown.make("5 seconds")`, the hook receives the original string as `duration`.
-
-```ts
-override [Class.init](duration: Duration.Input) {
-    const timer = this.clock.sleep(this.duration).pipe(
-        Effect.andThen(Deferred.succeed(this.done, undefined)),
-    )
-
-    return Effect.log("Requested duration", duration).pipe(
-        Effect.andThen(Effect.forkScoped(timer, { startImmediately: true })),
-    )
-}
-```
-
 ### Subclassing
 
-Classes can be extended normally without any additional setup. However, if you need to add new effectful fields to the subclass, use `Parent.extend({...})` instead.
+Classes can be extended normally without any additional setup. However, if you need to add new or override effectful fields in the subclass, use `Parent.extend({...})` instead.
+
+If overriding the init hook, compose `Hook.run(super[Class.init])` with the subclass' logic and pipe the result to `Hook.make(...)`.
 
 ```ts
 class NamedUserRepo extends UserRepo.extend({
     name: Effect.succeed("primary"),
-}) {}
+}) {
+    override get [Class.init]() {
+        return Hook.run(super[Class.init]).pipe(
+            Effect.andThen(Effect.log(`Repository ${this.name} is ready`)),
+            Hook.make,
+        )
+    }
+}
 ```
