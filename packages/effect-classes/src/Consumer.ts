@@ -1,6 +1,7 @@
 // biome-ignore-all lint/complexity/noArguments: Pipeable.pipeArguments takes IArguments
 // biome-ignore-all lint/complexity/noThisInStatic: static `this` must be the subclass, not Root
 import { Effect, Pipeable } from "effect"
+import * as Hook from "./Hook.js"
 
 
 // export const SpecTypeId: unique symbol = Symbol.for("@effect-classes/Consumer/Spec")
@@ -13,7 +14,7 @@ export const init: unique symbol = Symbol.for("@effect-classes/Consumer/init")
 export type init = typeof init
 
 
-export interface Class<S, I = Instance<S, any, any>>
+export interface Class<S, I = Instance<S, never, never>>
 extends Pipeable.Pipeable {
     readonly [spec]: S
     new(fields: Class.Fields<S>): I
@@ -32,7 +33,7 @@ extends Pipeable.Pipeable {
 export type Instance<S, E, R> =
     & Pipeable.Pipeable
     & Class.Fields<S>
-    & { [init]?(...args: Class.Args<S>): Effect.Effect<void, E, R> }
+    & { get [init](): Hook.Hook<E, R> }
 
 export declare namespace Class {
     export type Members = Record<string | number | symbol, Effect.Effect<any, any, any>>
@@ -44,8 +45,8 @@ export declare namespace Class {
     export type SpecError<S> = Effect.Error<Resolved<S>[keyof Resolved<S>]>
     export type SpecServices<S> = Effect.Services<Resolved<S>[keyof Resolved<S>]>
 
-    export type InitError<T> = T extends { [init](...args: any): Effect.Effect<infer _A, infer E, infer _R> } ? E : never
-    export type InitServices<T> = T extends { [init](...args: any): Effect.Effect<infer _A, infer _E, infer R> } ? R : never
+    export type InitError<T> = T extends { readonly [init]: infer H } ? Hook.Hook.Error<H> : never
+    export type InitServices<T> = T extends { readonly [init]: infer H } ? Hook.Hook.Services<H> : never
 
     export namespace with_ {
         export type Result<Self extends abstract new(...args: any) => any, S, Added> =
@@ -70,7 +71,7 @@ export declare namespace Class {
 interface AnyClass {
     [spec]: Class.Spec
     new(fields: Class.Fields<Class.Spec>): {
-        [init]?(...args: any): Effect.Effect<unknown, unknown, unknown>
+        readonly [init]: Hook.Hook<unknown, unknown>
     }
 }
 
@@ -96,17 +97,15 @@ class Root {
             )
             const instance = new this(fields)
 
-            const hook = instance[init]
-            if (typeof hook === "function") {
-                const once = yield* Effect.cached(hook.call(instance, ...args))
-                Object.defineProperty(instance, init, {
-                    value: () => once,
-                    writable: false,
-                    enumerable: false,
-                    configurable: false
-                })
-                yield* once
-            }
+            // Shadow the getter with a hook of the cached effect, so later reads replay its result
+            const once = yield* Effect.cached(Hook.run(instance[init]))
+            Object.defineProperty(instance, init, {
+                value: Hook.make(once),
+                writable: false,
+                enumerable: false,
+                configurable: false,
+            })
+            yield* once
 
             return instance
         })
@@ -124,6 +123,10 @@ class Root {
                 enumerable: true,
                 configurable: false,
             })
+    }
+
+    get [init]() {
+        return Hook.make(Effect.void)
     }
 
     pipe() {

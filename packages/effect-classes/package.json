@@ -24,6 +24,10 @@
     "./Consumer": {
       "types": "./dist/Consumer.d.ts",
       "default": "./dist/Consumer.js"
+    },
+    "./Hook": {
+      "types": "./dist/Hook.d.ts",
+      "default": "./dist/Hook.js"
     }
   },
   "scripts": {

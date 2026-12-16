@@ -1,5 +1,6 @@
 import { Context, Effect, Layer, Ref } from "effect"
 import * as Consumer from "../src/Consumer.js"
+import * as Hook from "../src/Hook.js"
 
 
 interface User {
@@ -18,10 +19,12 @@ class UserRepo extends Consumer.uses({
     hits: Ref.make(0),    // any Effect, resolved to its result
 }) {
     // Runs once when the instance is built by `make`
-    override readonly [Consumer.init] = Effect.fn("UserRepo.init")({ self: this }, function*() {
-        yield* Effect.log("UserRepo ready")
-        yield* Effect.addFinalizer(() => Effect.log("UserRepo cleaned up"))
-    })
+    override get [Consumer.init]() {
+        return Hook.make(Effect.gen(function*() {
+            yield* Effect.log("UserRepo ready")
+            yield* Effect.addFinalizer(() => Effect.log("UserRepo cleaned up"))
+        }).pipe(Effect.withSpan("UserRepo.init")))
+    }
 
     readonly findById = Effect.fn("UserRepo.findById")({ self: this }, function*(id: string) {
         yield* Ref.update(this.hits, (n) => n + 1)

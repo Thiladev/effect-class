@@ -1,0 +1,82 @@
+import { describe, expect, test } from "bun:test"
+import { Context, Effect } from "effect"
+import { Consumer, Hook } from "../src/index.js"
+
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2)
+    ? true
+    : false
+
+class Db extends Context.Service<Db, { readonly ping: Effect.Effect<void> }>()("test/Db") {}
+class SetupError { readonly _tag = "SetupError" }
+
+describe("Hook", () => {
+    const events: Array<string> = []
+
+    class Parent extends Consumer.uses({ name: Effect.succeed("parent") }) {
+        override get [Consumer.init]() {
+            return Hook.make(Effect.sync(() => { events.push(this.name) }))
+        }
+    }
+
+    // Widens the requirements
+    class Child extends Parent {
+        override get [Consumer.init]() {
+            return Hook.make(Hook.run(super[Consumer.init]).pipe(
+                Effect.andThen(Db.use((db) => db.ping)),
+                Effect.andThen(Effect.sync(() => { events.push("child") })),
+            ))
+        }
+    }
+
+    // Widens the errors, through `.with`
+    class GrandChild extends Child.with({ extra: Effect.succeed("grandchild") }) {
+        override get [Consumer.init]() {
+            return Hook.make(Hook.run(super[Consumer.init]).pipe(
+                Effect.andThen(Effect.sync(() => { events.push(this.extra) })),
+                Effect.andThen(Effect.fail(new SetupError())),
+            ))
+        }
+    }
+
+    class Inherits extends GrandChild {}
+
+    test("an overriding init can widen the error and requirement types", () => {
+        expect<Equal<ReturnType<typeof Parent.make<Parent>>, Effect.Effect<Parent, never, never>>>(true).toBe(true)
+        expect<Equal<ReturnType<typeof Child.make<Child>>, Effect.Effect<Child, never, Db>>>(true).toBe(true)
+        expect<Equal<ReturnType<typeof GrandChild.make<GrandChild>>, Effect.Effect<GrandChild, SetupError, Db>>>(true).toBe(true)
+        expect<Equal<ReturnType<typeof Inherits.make<Inherits>>, Effect.Effect<Inherits, SetupError, Db>>>(true).toBe(true)
+    })
+
+    test("overrides run through super, parent first", async () => {
+        events.length = 0
+        const error = await Effect.runPromise(
+            GrandChild.make().pipe(
+                Effect.flip,
+                Effect.provideService(Db, { ping: Effect.sync(() => { events.push("ping") }) }),
+            ),
+        )
+
+        expect(error).toBeInstanceOf(SetupError)
+        expect(events).toEqual(["parent", "ping", "child", "grandchild"])
+    })
+
+    test("an override may narrow the types", () => {
+        class Quiet extends GrandChild {
+            override get [Consumer.init]() {
+                return Hook.make(Effect.void)
+            }
+        }
+        expect<Equal<ReturnType<typeof Quiet.make<Quiet>>, Effect.Effect<Quiet, never, never>>>(true).toBe(true)
+    })
+
+    test("an init must return a Hook", () => {
+        class Plain extends Consumer.uses({}) {
+            // @ts-expect-error A plain Effect is not a Hook.
+            override get [Consumer.init]() {
+                return Effect.fail(new SetupError())
+            }
+        }
+        void Plain
+    })
+})
