@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@effect-classes/monorepo",
+      "name": "@effect-class/monorepo",
       "devDependencies": {
         "@biomejs/biome": "^2.6.11",
         "@effect/tsgo": "0.36.4",
@@ -14,8 +14,8 @@
         "typescript": "^7.0.2",
       },
     },
-    "packages/effect-classes": {
-      "name": "effect-classes",
+    "packages/effect-class": {
+      "name": "effect-class",
       "version": "0.1.0",
       "devDependencies": {
         "effect": "^4.2.1",
@@ -124,7 +124,7 @@
 
     "effect": ["effect@4.2.1", "", {}, "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw=="],
 
-    "effect-classes": ["effect-classes@workspace:packages/effect-classes"],
+    "effect-class": ["effect-class@workspace:packages/effect-class"],
 
     "npm-check-updates": ["npm-check-updates@23.1.1", "", { "bin": { "ncu": "build/cli.js", "npm-check-updates": "build/cli.js" } }, "sha512-UzYDvvsQRkmXR59g9SqsQxygYp7AhFpfEcOOGOJaB/P7pF/XlaqIYLK3UjUGfMHH1+aS2nZvJRaIsk2nk0z5ag=="],
 

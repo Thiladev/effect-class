@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 
 
-export const HookTypeId: unique symbol = Symbol.for("@effect-classes/Hook/Hook")
+export const HookTypeId: unique symbol = Symbol.for("@effect-class/Hook/Hook")
 export type HookTypeId = typeof HookTypeId
 
 export interface Hook<E, R> {

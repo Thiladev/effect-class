@@ -1,13 +1,13 @@
-# effect-classes
+# effect-class
 
-`effect-classes` provides helpers for using TypeScript class syntax with [Effect](https://effect.website/).
+`effect-class` provides helpers for using TypeScript class syntax with [Effect](https://effect.website/).
 
 ## Installation
 
 The package requires Effect 4.
 
 ```sh
-bun add effect-classes effect@^4
+bun add effect-class effect@^4
 ```
 
 ## Class
@@ -24,7 +24,7 @@ When instantiated using `make()`, `UserRepo` captures the `Db` service and creat
 
 ```ts
 import { Context, Effect, Layer, Ref } from "effect"
-import { Class } from "effect-classes"
+import { Class } from "effect-class"
 
 interface User {
     readonly id: string
@@ -122,7 +122,7 @@ Pass a function to `Class.of` when class instantiation depends on arguments. Its
 ```ts
 import { Clock, Deferred, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
-import { Class } from "effect-classes"
+import { Class } from "effect-class"
 
 class Countdown extends Class.of(
     (duration: Duration.Input) => ({
