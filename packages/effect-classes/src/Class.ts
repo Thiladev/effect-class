@@ -5,13 +5,13 @@ import { Effect, Pipeable, Predicate } from "effect"
 import * as Hook from "./Hook.js"
 
 
-export const ClassTypeId: unique symbol = Symbol.for("@effect-classes/EffectClass/Class")
+export const ClassTypeId: unique symbol = Symbol.for("@effect-classes/Class/Class")
 export type ClassTypeId = typeof ClassTypeId
 
-export const spec: unique symbol = Symbol.for("@effect-classes/EffectClass/spec")
+export const spec: unique symbol = Symbol.for("@effect-classes/Class/spec")
 export type spec = typeof spec
 
-export const init: unique symbol = Symbol.for("@effect-classes/EffectClass/init")
+export const init: unique symbol = Symbol.for("@effect-classes/Class/init")
 export type init = typeof init
 
 
@@ -142,6 +142,6 @@ class EffectClassImpl {
 const resolve = (spec: Class.AnySpec, args: any[]) => typeof spec === "function" ? spec(...args) : spec
 
 
-export const EffectClass = EffectClassImpl as Class<{}, Instance<{}, never, never>>
+export const Root = EffectClassImpl as Class<{}, Instance<{}, never, never>>
 
-export const of = <const S extends Class.AnySpec>(spec: S) => EffectClass.extend(spec)
+export const of = <const S extends Class.AnySpec>(spec: S) => Root.extend(spec)

@@ -1,10 +1,10 @@
 import { Effect, Ref } from "effect"
-import * as EffectClass from "../src/EffectClass.js"
+import * as Class from "../src/Class.js"
 
 
 // A base class expression cannot reference the class's own type parameters,
 // so the captures are typed with `any` and the fields are narrowed with `declare`.
-class Store<T> extends EffectClass.of((initial: ReadonlyArray<any> = []) => ({
+class Store<T> extends Class.of((initial: ReadonlyArray<any> = []) => ({
     items: Ref.make<ReadonlyArray<any>>(initial),
 })) {
     // Narrowing with `declare` makes TypeScript treat `items` as declared here, so it

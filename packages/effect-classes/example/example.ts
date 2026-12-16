@@ -1,5 +1,5 @@
 import { Context, Effect, Layer, Ref } from "effect"
-import * as EffectClass from "../src/EffectClass.js"
+import * as Class from "../src/Class.js"
 import * as Hook from "../src/Hook.js"
 
 
@@ -14,12 +14,12 @@ class Db extends Context.Service<Db, {
 }>()("example/Db") {}
 
 
-class UserRepo extends EffectClass.of({
+class UserRepo extends Class.of({
     db: Db,               // a service key, resolved to the service
     hits: Ref.make(0),    // any Effect, resolved to its result
 }) {
     // Runs once when the instance is built by `make`
-    override get [EffectClass.init]() {
+    override get [Class.init]() {
         return Hook.make(Effect.gen(function*() {
             yield* Effect.log("UserRepo ready")
             yield* Effect.addFinalizer(() => Effect.log("UserRepo cleaned up"))
