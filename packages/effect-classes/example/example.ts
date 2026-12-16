@@ -18,7 +18,7 @@ class UserRepo extends Consumer.uses({
     hits: Ref.make(0),    // any Effect, resolved to its result
 }) {
     // Runs once when the instance is built by `make`
-    readonly [Consumer.init] = Effect.fn("UserRepo.init")({ self: this }, function*() {
+    override readonly [Consumer.init] = Effect.fn("UserRepo.init")({ self: this }, function*() {
         yield* Effect.log("UserRepo ready")
         yield* Effect.addFinalizer(() => Effect.log("UserRepo cleaned up"))
     })
