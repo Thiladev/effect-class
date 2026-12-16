@@ -64,45 +64,43 @@ interface AnyClass {
     }
 }
 
-const make = Effect.fnUntraced(function*(this: AnyClass, ...args: any[]) {
-    const fields = yield* Effect.all(
-        typeof this[spec] === "function"
-            ? this[spec](...args)
-            : this[spec]
-    )
-    const instance = new this(fields)
-
-    const hook = instance[init]
-    if (typeof hook === "function") {
-        const once = yield* Effect.cached(hook.call(instance, ...args))
-        Object.defineProperty(instance, init, {
-            value: () => once,
-            writable: false,
-            enumerable: false,
-            configurable: false
-        })
-        yield* once
-    }
-
-    return instance
-})
-
-function with_(this: AnyClass, extra: Class.Spec) {
-    const parent = this[spec]
-    return class extends this {
-        static override [spec] = (...args: any[]) => ({
-            ...resolve(parent, args),
-            ...resolve(extra, args),
-        })
-    }
-}
-
-const resolve = (spec: Class.Spec, args: any[]) => typeof spec === "function" ? spec(...args) : spec
-
 class Root {
     static [spec]: Class.Spec = {}
-    static make = make
-    static with = with_
+
+    static with(this: AnyClass, fields: Class.Spec) {
+        const parent = this[spec]
+        return class extends this {
+            static override [spec] = (...args: any[]) => ({
+                ...resolve(parent, args),
+                ...resolve(fields, args),
+            })
+        }
+    }
+
+    static make(this: AnyClass, ...args: any[]) {
+        return Effect.gen({ self: this }, function*() {
+            const fields = yield* Effect.all(
+                typeof this[spec] === "function"
+                    ? this[spec](...args)
+                    : this[spec]
+            )
+            const instance = new this(fields)
+
+            const hook = instance[init]
+            if (typeof hook === "function") {
+                const once = yield* Effect.cached(hook.call(instance, ...args))
+                Object.defineProperty(instance, init, {
+                    value: () => once,
+                    writable: false,
+                    enumerable: false,
+                    configurable: false
+                })
+                yield* once
+            }
+
+            return instance
+        })
+    }
 
     static pipe() {
         return Pipeable.pipeArguments(this, arguments)
@@ -122,6 +120,8 @@ class Root {
         return Pipeable.pipeArguments(this, arguments)
     }
 }
+
+const resolve = (spec: Class.Spec, args: any[]) => typeof spec === "function" ? spec(...args) : spec
 
 
 export const uses = <const S extends Class.Spec>(
