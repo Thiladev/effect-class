@@ -25,8 +25,8 @@ extends Pipeable.Pipeable {
 
     with<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.Spec>(
         this: Self,
-        spec: Class.with_.NoOverlap<S, S2>,
-    ): Class.with_.Result<Self, S & S2, Class.Fields<S2>>
+        spec: Class.with_.Compatible<S, S2>,
+    ): Class.with_.Result<Self, Class.with_.Merge<S, S2>, Class.Fields<S2>>
 }
 
 export type Instance<S, E, R> =
@@ -44,15 +44,25 @@ export declare namespace Class {
     export type SpecError<S> = Effect.Error<Resolved<S>[keyof Resolved<S>]>
     export type SpecServices<S> = Effect.Services<Resolved<S>[keyof Resolved<S>]>
 
-    export type InitError<T> = T extends { [init](): Effect.Effect<infer _A, infer E, infer _R> } ? E : never
-    export type InitServices<T> = T extends { [init](): Effect.Effect<infer _A, infer _E, infer R> } ? R : never
+    export type InitError<T> = T extends { [init](...args: any): Effect.Effect<infer _A, infer E, infer _R> } ? E : never
+    export type InitServices<T> = T extends { [init](...args: any): Effect.Effect<infer _A, infer _E, infer R> } ? R : never
 
     export namespace with_ {
         export type Result<Self extends abstract new(...args: any) => any, S, Added> =
             & Class<S, InstanceType<Self> & Added>
             & Omit<Self, "prototype" | "make" | "with">
 
-        export type NoOverlap<S, S2> = S2 & { readonly [K in keyof S & keyof S2]: never }
+        /** A key the parent already captures may be captured again, if its value is assignable to the parent's. */
+        export type Compatible<S, S2> = S2 extends (...args: infer A) => infer R
+            ? (...args: A) => R & Narrowing<S, R>
+            : S2 & Narrowing<S, S2>
+
+        type Narrowing<S, M> = { readonly [K in keyof Fields<S> & keyof M]: Effect.Effect<Fields<S>[K], any, any> }
+
+        /** The child's captures replace the parent's under the same key. */
+        export type Merge<S, S2> = [S, S2] extends [Members, Members]
+            ? Omit<S, keyof S2> & S2
+            : (...args: Args<S> extends [] ? Args<S2> : Args<S>) => Omit<Resolved<S>, keyof Resolved<S2>> & Resolved<S2>
     }
 }
 
