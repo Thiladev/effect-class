@@ -29,8 +29,8 @@ describe("Hook", () => {
         }
     }
 
-    // Widens the errors, through `.with`
-    class GrandChild extends Child.with({ extra: Effect.succeed("grandchild") }) {
+    // Widens the errors, through `.extend`
+    class GrandChild extends Child.extend({ extra: Effect.succeed("grandchild") }) {
         override get [EffectClass.init]() {
             return Hook.make(Hook.run(super[EffectClass.init]).pipe(
                 Effect.andThen(Effect.sync(() => { events.push(this.extra) })),
