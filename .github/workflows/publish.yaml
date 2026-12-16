@@ -1,0 +1,43 @@
+name: Publish
+run-name: Publish
+on:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+  id-token: write # required for npm trusted publishing (OIDC)
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+      - name: Update npm
+        run: npm install -g npm@latest
+      - name: Clone repo
+        uses: actions/checkout@v6
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build
+        run: bun run build
+      - name: Lint TypeScript
+        run: bun lint:tsc
+      - name: Lint Biome
+        run: bun lint:biome
+      - name: Test
+        run: bun test
+      - name: "Publish effect-class (tag: latest)"
+        uses: JS-DevTools/npm-publish@v4
+        with:
+          package: packages/effect-class
+          tag: latest
+          access: public
+          registry: https://registry.npmjs.org

@@ -1,10 +1,10 @@
 {
   "name": "effect-class",
-  "description": "Write Effect service implementations as classes",
-  "version": "0.1.0",
+  "description": "Write effectful classes",
+  "version": "0.1.1",
   "type": "module",
   "sideEffects": false,
-  "keywords": ["effect", "effect-ts", "services", "dependency-injection", "classes"],
+  "keywords": ["effect", "effect-ts", "services", "dependency-injection", "class"],
   "files": [
     "./README.md",
     "./src/**/*.ts",
