@@ -15,8 +15,9 @@ export const init: unique symbol = Symbol.for("@effect-classes/EffectClass/init"
 export type init = typeof init
 
 
-export interface Class<S, I = Instance<S, never, never>>
+export interface Class<S, I>
 extends Pipeable.Pipeable {
+    readonly [EffectClassTypeId]: EffectClassTypeId
     readonly [spec]: S
     new(fields: Class.Fields<S>): I
 
@@ -25,10 +26,10 @@ extends Pipeable.Pipeable {
         ...args: Class.Args<S>
     ): Effect.Effect<T, Class.SpecError<S> | Class.InitError<T>, Class.SpecServices<S> | Class.InitServices<T>>
 
-    with<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.AnySpec>(
+    extend<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.AnySpec>(
         this: Self,
-        spec: Class.with_.Compatible<S, S2>,
-    ): Class.with_.Result<Self, Class.with_.Merge<S, S2>, Class.Fields<S2>>
+        spec: Class.extend.Compatible<S, S2>,
+    ): Class.extend.Result<Self, Class.extend.Merge<S, S2>, Class.Fields<S2>>
 }
 
 export type Instance<S, E, R> =
@@ -49,26 +50,23 @@ export declare namespace Class {
     export type InitError<T> = T extends { readonly [init]: infer H } ? Hook.Hook.Error<H> : never
     export type InitServices<T> = T extends { readonly [init]: infer H } ? Hook.Hook.Services<H> : never
 
-    export namespace with_ {
+    export namespace extend {
         export type Result<Self extends abstract new(...args: any) => any, S, Added> =
             & Class<S, InstanceType<Self> & Added>
-            & Omit<Self, "prototype" | "make" | "with">
+            & Omit<Self, "prototype" | "make" | "extend">
 
-        /** A key the parent already captures may be captured again, if its value is assignable to the parent's. */
         export type Compatible<S, S2> = [keyof Fields<S>] extends [never]
             ? S2
             : S2 extends (...args: infer A) => infer R
                 ? (...args: A) => R & Narrowing<S, R>
                 : S2 & Narrowing<S, S2>
 
-        /** The child's captures replace the parent's under the same key. */
         export type Merge<S, S2> = IsEmpty<S> extends true
             ? S2
             : [S, S2] extends [AnyMembers, AnyMembers]
                 ? Omit<S, keyof S2> & S2
                 : (...args: Args<S> extends [] ? Args<S2> : Args<S>) => Omit<Resolved<S>, keyof Resolved<S2>> & Resolved<S2>
 
-        /** A plain object spec with no captures. Not `extends {}`: every object type does. */
         type IsEmpty<S> = S extends (...args: any[]) => any
             ? false
             : [keyof S] extends [never] ? true : false
@@ -81,9 +79,10 @@ export declare namespace Class {
 type AnyClass = Class<Class.AnySpec, Instance<Class.AnySpec, unknown, unknown>>
 
 class EffectClassImpl {
-    static [spec]: Class.AnySpec = {}
+    static readonly [EffectClassTypeId] = EffectClassTypeId
+    static readonly [spec]: Class.AnySpec = {}
 
-    static with(this: AnyClass, fields: Class.AnySpec) {
+    static extend(this: AnyClass, fields: Class.AnySpec) {
         const parent = this[spec]
         return class extends this {
             static override [spec] = (...args: any[]) => ({
@@ -102,7 +101,6 @@ class EffectClassImpl {
             )
             const instance = new this(fields)
 
-            // Shadow the getter with a hook of the cached effect, so later reads replay its result
             const once = yield* Effect.cached(Hook.run(instance[init]))
             Object.defineProperty(instance, init, {
                 value: Hook.make(once),
@@ -144,4 +142,4 @@ const resolve = (spec: Class.AnySpec, args: any[]) => typeof spec === "function"
 
 export const EffectClass: Class<{}, Instance<{}, never, never>> = EffectClassImpl as Class<{}, Instance<{}, never, never>>
 
-export const of = <const S extends Class.AnySpec>(spec: S) => EffectClass.with(spec)
+export const of = <const S extends Class.AnySpec>(spec: S) => EffectClass.extend(spec)

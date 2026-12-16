@@ -174,10 +174,10 @@ override [EffectClass.init](duration: Duration.Input) {
 
 ### Subclassing
 
-Classes can be extended normally without any additional setup. However, if you need to add new effectful fields to the subclass, use `Parent.with({...})` instead.
+Classes can be extended normally without any additional setup. However, if you need to add new effectful fields to the subclass, use `Parent.extend({...})` instead.
 
 ```ts
-class NamedUserRepo extends UserRepo.with({
+class NamedUserRepo extends UserRepo.extend({
     name: Effect.succeed("primary"),
 }) {}
 ```

@@ -71,7 +71,7 @@ describe("EffectClass.of", () => {
     })
 })
 
-describe("EffectClass.with", () => {
+describe("EffectClass.extend", () => {
     test("extends an abstract parent, accumulates captures, and keeps parent statics", async () => {
         class Limit extends Context.Service<Limit, number>()("test/Limit") {}
 
@@ -80,11 +80,11 @@ describe("EffectClass.with", () => {
             abstract readonly label: string
         }
 
-        class Worker extends Base.with({ limit: Limit }) {
+        class Worker extends Base.extend({ limit: Limit }) {
             readonly label = `${this.settings.prefix}:${this.limit}`
         }
 
-        class NamedWorker extends Worker.with({ suffix: Effect.succeed("named") }) {
+        class NamedWorker extends Worker.extend({ suffix: Effect.succeed("named") }) {
             readonly name = `${this.label}:${this.suffix}`
         }
 
@@ -106,7 +106,7 @@ describe("EffectClass.with", () => {
 
     test("a plain subclass can still make instances after a branch adds captures", async () => {
         class Base extends EffectClass.of({ id: Effect.succeed(12) }) {}
-        const Extended = Base.with({ extra: Effect.die("capture belongs to the extended branch") })
+        const Extended = Base.extend({ extra: Effect.die("capture belongs to the extended branch") })
 
         class Plain extends Base {
             readonly label = `job-${this.id}`
@@ -121,11 +121,11 @@ describe("EffectClass.with", () => {
 
     test("rejects a capture name inherited from an ancestor", () => {
         class Base extends EffectClass.of({ id: Effect.succeed(12) }) {}
-        class Child extends Base.with({ name: Effect.succeed("child") }) {}
+        class Child extends Base.extend({ name: Effect.succeed("child") }) {}
 
         expect(() => {
             // @ts-expect-error An inherited capture name cannot be reused.
-            Child.with({ id: Effect.succeed(13) })
+            Child.extend({ id: Effect.succeed(13) })
         }).toThrow(/Already captured.*\bid\b/)
     })
 })
@@ -144,7 +144,7 @@ describe("EffectClass.init", () => {
             readonly label = `${this.prefix}-ready`
         }
 
-        class Child extends Parent.with({ suffix: Effect.succeed("child") }) {
+        class Child extends Parent.extend({ suffix: Effect.succeed("child") }) {
             override get [EffectClass.init]() {
                 return Hook.make(Hook.run(super[EffectClass.init]).pipe(
                     Effect.andThen(Effect.sync(() => {

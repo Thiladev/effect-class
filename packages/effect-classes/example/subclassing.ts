@@ -54,9 +54,9 @@ class LoudNotifier extends Notifier {
 }
 
 
-// 2. Subclass with `.with`: adds a capture, and replaces `transport` with a narrower type.
+// 2. Subclass with `.extend`: adds a capture, and replaces `transport` with a narrower type.
 //    Allowed because ChatTransport is assignable to Transport; `this.transport.channel` is typed.
-class ChatNotifier extends Notifier.with({
+class ChatNotifier extends Notifier.extend({
     transport: Effect.succeed<ChatTransport>(chat),
     mentions: Effect.succeed(["@oncall"]),
 }) {
