@@ -12,7 +12,7 @@ bun add effect-class effect@^4
 
 ## Class
 
-`Class` helps you build classes with effectful fields and lifecycles. Extend `Class.of({...})` with a record of effects and service tags. The resulting class gets a static `make()` that acts as the class' constructor: it resolves the inputs and installs the results as readonly fields in the new instance.
+`Class` helps you build classes with effectful fields and lifecycles. Extend `Class.of({...})` with a record of effects and service tags. The resulting class gets a static `make()` that acts as the class' constructor: it resolves the effects and installs the result as readonly fields in the new instance.
 
 Optionally override the `[Class.init]` getter if you need to add construction-time logic. `[Class.init]` should always return a `Hook`, built using `Hook.make(effect)`. Its error and requirements channels are reflected by those of `make()`.
 
