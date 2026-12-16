@@ -21,9 +21,9 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./EffectClass": {
-      "types": "./dist/EffectClass.d.ts",
-      "default": "./dist/EffectClass.js"
+    "./Class": {
+      "types": "./dist/Class.d.ts",
+      "default": "./dist/Class.js"
     },
     "./Hook": {
       "types": "./dist/Hook.d.ts",
