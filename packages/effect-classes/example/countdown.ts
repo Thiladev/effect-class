@@ -1,15 +1,15 @@
 import { Clock, Deferred, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
-import * as Consumer from "../src/Consumer.js"
+import * as EffectClass from "../src/EffectClass.js"
 import * as Hook from "../src/Hook.js"
 
 
-class Countdown extends Consumer.uses((duration: Duration.Input) => ({
+class Countdown extends EffectClass.uses((duration: Duration.Input) => ({
     clock: Clock.Clock,
     done: Deferred.make<void>(),
     duration: Effect.fromOption(Duration.fromInput(duration)),
 })) {
-    override get [Consumer.init]() {
+    override get [EffectClass.init]() {
         return Hook.make(Effect.forkScoped(
             this.clock.sleep(this.duration).pipe(
                 Effect.andThen(Deferred.succeed(this.done, undefined)),
