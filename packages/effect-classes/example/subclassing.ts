@@ -1,5 +1,5 @@
 import { Effect, Ref } from "effect"
-import * as Consumer from "../src/Consumer.js"
+import * as EffectClass from "../src/EffectClass.js"
 import * as Hook from "../src/Hook.js"
 
 
@@ -25,11 +25,11 @@ const chat: ChatTransport = {
 
 
 // Base class: captures a transport and a log of sent messages
-class Notifier extends Consumer.uses({
+class Notifier extends EffectClass.uses({
     transport: Effect.succeed<Transport>(console_),
     sent: Ref.make<ReadonlyArray<string>>([]),
 }) {
-    override get [Consumer.init]() {
+    override get [EffectClass.init]() {
         return Hook.make(Effect.log(`Notifier ready (${this.transport.name})`))
     }
 
@@ -61,8 +61,8 @@ class ChatNotifier extends Notifier.with({
     mentions: Effect.succeed(["@oncall"]),
 }) {
     // Runs the parent's init first, then its own
-    override get [Consumer.init]() {
-        return Hook.make(Hook.run(super[Consumer.init]).pipe(
+    override get [EffectClass.init]() {
+        return Hook.make(Hook.run(super[EffectClass.init]).pipe(
             Effect.andThen(Effect.log(`posting to ${this.transport.channel}`)),
         ))
     }

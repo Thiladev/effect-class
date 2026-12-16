@@ -3,5 +3,5 @@
  *
  * @module
  */
-export * as Consumer from "./Consumer.js"
+export * as EffectClass from "./EffectClass.js"
 export * as Hook from "./Hook.js"

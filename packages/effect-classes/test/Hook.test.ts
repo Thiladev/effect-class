@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { Context, Effect } from "effect"
-import { Consumer, Hook } from "../src/index.js"
+import { EffectClass, Hook } from "../src/index.js"
 
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2)
@@ -13,16 +13,16 @@ class SetupError { readonly _tag = "SetupError" }
 describe("Hook", () => {
     const events: Array<string> = []
 
-    class Parent extends Consumer.uses({ name: Effect.succeed("parent") }) {
-        override get [Consumer.init]() {
+    class Parent extends EffectClass.uses({ name: Effect.succeed("parent") }) {
+        override get [EffectClass.init]() {
             return Hook.make(Effect.sync(() => { events.push(this.name) }))
         }
     }
 
     // Widens the requirements
     class Child extends Parent {
-        override get [Consumer.init]() {
-            return Hook.make(Hook.run(super[Consumer.init]).pipe(
+        override get [EffectClass.init]() {
+            return Hook.make(Hook.run(super[EffectClass.init]).pipe(
                 Effect.andThen(Db.use((db) => db.ping)),
                 Effect.andThen(Effect.sync(() => { events.push("child") })),
             ))
@@ -31,8 +31,8 @@ describe("Hook", () => {
 
     // Widens the errors, through `.with`
     class GrandChild extends Child.with({ extra: Effect.succeed("grandchild") }) {
-        override get [Consumer.init]() {
-            return Hook.make(Hook.run(super[Consumer.init]).pipe(
+        override get [EffectClass.init]() {
+            return Hook.make(Hook.run(super[EffectClass.init]).pipe(
                 Effect.andThen(Effect.sync(() => { events.push(this.extra) })),
                 Effect.andThen(Effect.fail(new SetupError())),
             ))
@@ -63,7 +63,7 @@ describe("Hook", () => {
 
     test("an override may narrow the types", () => {
         class Quiet extends GrandChild {
-            override get [Consumer.init]() {
+            override get [EffectClass.init]() {
                 return Hook.make(Effect.void)
             }
         }
@@ -71,9 +71,9 @@ describe("Hook", () => {
     })
 
     test("an init must return a Hook", () => {
-        class Plain extends Consumer.uses({}) {
+        class Plain extends EffectClass.uses({}) {
             // @ts-expect-error A plain Effect is not a Hook.
-            override get [Consumer.init]() {
+            override get [EffectClass.init]() {
                 return Effect.fail(new SetupError())
             }
         }
