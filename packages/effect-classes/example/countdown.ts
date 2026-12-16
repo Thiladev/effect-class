@@ -1,6 +1,7 @@
 import { Clock, Deferred, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import * as Consumer from "../src/Consumer.js"
+import * as Hook from "../src/Hook.js"
 
 
 class Countdown extends Consumer.uses((duration: Duration.Input) => ({
@@ -8,13 +9,13 @@ class Countdown extends Consumer.uses((duration: Duration.Input) => ({
     done: Deferred.make<void>(),
     duration: Effect.fromOption(Duration.fromInput(duration)),
 })) {
-    override [Consumer.init]() {
-        return Effect.forkScoped(
+    override get [Consumer.init]() {
+        return Hook.make(Effect.forkScoped(
             this.clock.sleep(this.duration).pipe(
                 Effect.andThen(Deferred.succeed(this.done, undefined)),
             ),
             { startImmediately: true },
-        )
+        ))
     }
 
     readonly wait = Deferred.await(this.done)

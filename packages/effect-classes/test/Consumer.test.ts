@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { Context, Deferred, Effect, Layer, type Scope } from "effect"
-import { Consumer } from "../src/index.js"
+import { Consumer, Hook } from "../src/index.js"
 
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2)
@@ -135,22 +135,22 @@ describe("Consumer.init", () => {
         const events: Array<string> = []
 
         class Parent extends Consumer.uses({ prefix: Effect.succeed("job") }) {
-            [Consumer.init]() {
-                return Effect.sync(() => {
+            override get [Consumer.init]() {
+                return Hook.make(Effect.sync(() => {
                     events.push(this.label)
-                })
+                }))
             }
 
             readonly label = `${this.prefix}-ready`
         }
 
         class Child extends Parent.with({ suffix: Effect.succeed("child") }) {
-            override [Consumer.init]() {
-                return super[Consumer.init]().pipe(
+            override get [Consumer.init]() {
+                return Hook.make(Hook.run(super[Consumer.init]).pipe(
                     Effect.andThen(Effect.sync(() => {
                         events.push(this.suffix)
                     })),
-                )
+                ))
             }
         }
 
@@ -160,11 +160,13 @@ describe("Consumer.init", () => {
         expect(events).toEqual(["job-ready", "child"])
     })
 
-    test("a field hook runs once per instance and subsequent calls replay its result", async () => {
+    test("init runs once per instance and reading it afterwards replays without running again", async () => {
         let runs = 0
 
         class Job extends Consumer.uses({}) {
-            readonly [Consumer.init] = () => Effect.sync(() => ({ run: ++runs }))
+            override get [Consumer.init]() {
+                return Hook.make(Effect.sync(() => { runs++ }))
+            }
         }
 
         const make = Job.make()
@@ -172,15 +174,20 @@ describe("Consumer.init", () => {
         const second = await Effect.runPromise(make)
         expect(runs).toBe(2)
 
-        const firstResult = await Effect.runPromise(first[Consumer.init]())
-        const replay = await Effect.runPromise(first[Consumer.init]())
-        const secondResult = await Effect.runPromise(second[Consumer.init]())
-
-        expect(firstResult).toEqual({ run: 1 })
-        expect(replay).toBe(firstResult)
-        expect(secondResult).toEqual({ run: 2 })
+        await Effect.runPromise(Hook.run(first[Consumer.init]))
+        await Effect.runPromise(Hook.run(first[Consumer.init]))
+        await Effect.runPromise(Hook.run(second[Consumer.init]))
         expect(runs).toBe(2)
-        expect(Reflect.set(first, Consumer.init, () => Effect.void)).toBe(false)
+
+        expect(Reflect.set(first, Consumer.init, Effect.void)).toBe(false)
+    })
+
+    test("a class without init gets the default, which does nothing", async () => {
+        class Job extends Consumer.uses({ id: Effect.succeed(1) }) {}
+
+        const make = Job.make()
+        expect<Equal<typeof make, Effect.Effect<Job, never, never>>>(true).toBe(true)
+        expect((await Effect.runPromise(make)).id).toBe(1)
     })
 
     test("a hook failure propagates through make with the hook's service requirement", async () => {
@@ -190,8 +197,8 @@ describe("Consumer.init", () => {
         const failure = new SetupError("init failed")
 
         class Job extends Consumer.uses({}) {
-            [Consumer.init]() {
-                return Settings.pipe(Effect.andThen(Effect.fail(failure)))
+            override get [Consumer.init]() {
+                return Hook.make(Settings.pipe(Effect.andThen(Effect.fail(failure))))
             }
         }
 
@@ -212,8 +219,8 @@ describe("Consumer.init", () => {
             settings: Settings,
             started: Deferred.make<void>(),
         }) {
-            [Consumer.init]() {
-                return Effect.gen({ self: this }, function*() {
+            override get [Consumer.init]() {
+                return Hook.make(Effect.gen({ self: this }, function*() {
                     yield* Effect.forkScoped(
                         Deferred.succeed(this.started, undefined).pipe(
                             Effect.andThen(Effect.never),
@@ -223,7 +230,7 @@ describe("Consumer.init", () => {
                         ),
                     )
                     yield* Deferred.await(this.started)
-                })
+                }))
             }
 
             readonly use = () => this.settings.prefix

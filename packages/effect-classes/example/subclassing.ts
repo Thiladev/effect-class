@@ -1,5 +1,6 @@
 import { Effect, Ref } from "effect"
 import * as Consumer from "../src/Consumer.js"
+import * as Hook from "../src/Hook.js"
 
 
 interface Transport {
@@ -28,8 +29,8 @@ class Notifier extends Consumer.uses({
     transport: Effect.succeed<Transport>(console_),
     sent: Ref.make<ReadonlyArray<string>>([]),
 }) {
-    override [Consumer.init]() {
-        return Effect.log(`Notifier ready (${this.transport.name})`)
+    override get [Consumer.init]() {
+        return Hook.make(Effect.log(`Notifier ready (${this.transport.name})`))
     }
 
     // Prototype methods (not arrow fields) so subclasses can call them through `super`
@@ -60,10 +61,10 @@ class ChatNotifier extends Notifier.with({
     mentions: Effect.succeed(["@oncall"]),
 }) {
     // Runs the parent's init first, then its own
-    override [Consumer.init]() {
-        return super[Consumer.init]().pipe(
+    override get [Consumer.init]() {
+        return Hook.make(Hook.run(super[Consumer.init]).pipe(
             Effect.andThen(Effect.log(`posting to ${this.transport.channel}`)),
-        )
+        ))
     }
 
     override notify(message: string) {
