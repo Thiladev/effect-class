@@ -1,5 +1,5 @@
 {
-  "name": "effect-classes",
+  "name": "effect-class",
   "description": "Write Effect service implementations as classes",
   "version": "0.1.0",
   "type": "module",
@@ -13,7 +13,7 @@
     "./dist/**/*.d.ts"
   ],
   "repository": {
-    "url": "git+https://github.com/Thiladev/effect-classes.git"
+    "url": "git+https://github.com/Thiladev/effect-class.git"
   },
   "types": "./dist/index.d.ts",
   "exports": {

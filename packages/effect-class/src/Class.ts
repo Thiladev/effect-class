@@ -5,13 +5,13 @@ import { Effect, Pipeable, Predicate } from "effect"
 import * as Hook from "./Hook.js"
 
 
-export const ClassTypeId: unique symbol = Symbol.for("@effect-classes/Class/Class")
+export const ClassTypeId: unique symbol = Symbol.for("@effect-class/Class/Class")
 export type ClassTypeId = typeof ClassTypeId
 
-export const spec: unique symbol = Symbol.for("@effect-classes/Class/spec")
+export const spec: unique symbol = Symbol.for("@effect-class/Class/spec")
 export type spec = typeof spec
 
-export const init: unique symbol = Symbol.for("@effect-classes/Class/init")
+export const init: unique symbol = Symbol.for("@effect-class/Class/init")
 export type init = typeof init
 
 
