@@ -1,12 +1,12 @@
 // biome-ignore-all lint/complexity/noArguments: Pipeable.pipeArguments takes IArguments
 // biome-ignore-all lint/complexity/noThisInStatic: static `this` must be the subclass, not Root
 // biome-ignore-all lint/complexity/noBannedTypes: `{}` is the empty spec: no captures
-import { Effect, Pipeable } from "effect"
+import { Effect, Pipeable, Predicate } from "effect"
 import * as Hook from "./Hook.js"
 
 
-export const EffectClassTypeId: unique symbol = Symbol.for("@effect-classes/EffectClass/EffectClass")
-export type EffectClassTypeId = typeof EffectClassTypeId
+export const ClassTypeId: unique symbol = Symbol.for("@effect-classes/EffectClass/Class")
+export type ClassTypeId = typeof ClassTypeId
 
 export const spec: unique symbol = Symbol.for("@effect-classes/EffectClass/spec")
 export type spec = typeof spec
@@ -17,7 +17,7 @@ export type init = typeof init
 
 export interface Class<S, I>
 extends Pipeable.Pipeable {
-    readonly [EffectClassTypeId]: EffectClassTypeId
+    readonly [ClassTypeId]: ClassTypeId
     readonly [spec]: S
     new(fields: Class.Fields<S>): I
 
@@ -75,11 +75,13 @@ export declare namespace Class {
     }
 }
 
+export const isClass = (u: unknown): u is Class<unknown, Instance<unknown, unknown, unknown>> => Predicate.hasProperty(u, ClassTypeId)
+
 
 type AnyClass = Class<Class.AnySpec, Instance<Class.AnySpec, unknown, unknown>>
 
 class EffectClassImpl {
-    static readonly [EffectClassTypeId] = EffectClassTypeId
+    static readonly [ClassTypeId] = ClassTypeId
     static readonly [spec]: Class.AnySpec = {}
 
     static extend(this: AnyClass, fields: Class.AnySpec) {
@@ -140,6 +142,6 @@ class EffectClassImpl {
 const resolve = (spec: Class.AnySpec, args: any[]) => typeof spec === "function" ? spec(...args) : spec
 
 
-export const EffectClass: Class<{}, Instance<{}, never, never>> = EffectClassImpl as Class<{}, Instance<{}, never, never>>
+export const EffectClass = EffectClassImpl as Class<{}, Instance<{}, never, never>>
 
 export const of = <const S extends Class.AnySpec>(spec: S) => EffectClass.extend(spec)
