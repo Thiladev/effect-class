@@ -14,7 +14,7 @@ class Db extends Context.Service<Db, {
 }>()("example/Db") {}
 
 
-class UserRepo extends EffectClass.uses({
+class UserRepo extends EffectClass.of({
     db: Db,               // a service key, resolved to the service
     hits: Ref.make(0),    // any Effect, resolved to its result
 }) {

@@ -13,7 +13,7 @@ class SetupError { readonly _tag = "SetupError" }
 describe("Hook", () => {
     const events: Array<string> = []
 
-    class Parent extends EffectClass.uses({ name: Effect.succeed("parent") }) {
+    class Parent extends EffectClass.of({ name: Effect.succeed("parent") }) {
         override get [EffectClass.init]() {
             return Hook.make(Effect.sync(() => { events.push(this.name) }))
         }
@@ -71,7 +71,7 @@ describe("Hook", () => {
     })
 
     test("an init must return a Hook", () => {
-        class Plain extends EffectClass.uses({}) {
+        class Plain extends EffectClass.of({}) {
             // @ts-expect-error A plain Effect is not a Hook.
             override get [EffectClass.init]() {
                 return Effect.fail(new SetupError())
