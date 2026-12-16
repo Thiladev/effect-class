@@ -1,4 +1,6 @@
-import { Effect } from "effect"
+// biome-ignore-all lint/complexity/noArguments: Pipeable.pipeArguments takes IArguments
+// biome-ignore-all lint/complexity/noThisInStatic: static `this` must be the subclass, not Root
+import { Effect, Pipeable } from "effect"
 
 
 // export const SpecTypeId: unique symbol = Symbol.for("@effect-classes/Consumer/Spec")
@@ -11,7 +13,8 @@ export const init: unique symbol = Symbol.for("@effect-classes/Consumer/init")
 export type init = typeof init
 
 
-export interface Class<S, I = Instance<S, any, any>> {
+export interface Class<S, I = Instance<S, any, any>>
+extends Pipeable.Pipeable {
     readonly [spec]: S
     new(fields: Class.Fields<S>): I
 
@@ -26,9 +29,10 @@ export interface Class<S, I = Instance<S, any, any>> {
     ): Class.with_.Result<Self, S & S2, Class.Fields<S2>>
 }
 
-export type Instance<S, E, R> = Class.Fields<S> & {
-    [init]?(...args: Class.Args<S>): Effect.Effect<void, E, R>
-}
+export type Instance<S, E, R> =
+    & Pipeable.Pipeable
+    & Class.Fields<S>
+    & { [init]?(...args: Class.Args<S>): Effect.Effect<void, E, R> }
 
 export declare namespace Class {
     export type Members = Record<string | number | symbol, Effect.Effect<any, any, any>>
@@ -100,6 +104,10 @@ class Root {
     static make = make
     static with = with_
 
+    static pipe() {
+        return Pipeable.pipeArguments(this, arguments)
+    }
+
     constructor(fields: Record<string, unknown>) {
         for (const [key, value] of Object.entries(fields))
             Object.defineProperty(this, key, {
@@ -109,9 +117,13 @@ class Root {
                 configurable: false,
             })
     }
+
+    pipe() {
+        return Pipeable.pipeArguments(this, arguments)
+    }
 }
 
 
 export const uses = <const S extends Class.Spec>(
     spec: S,
-): Class<S> => Root.with(spec) as any
+): Class<S> => (Root as any).with(spec)

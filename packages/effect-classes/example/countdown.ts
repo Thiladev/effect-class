@@ -8,7 +8,7 @@ class Countdown extends Consumer.uses((duration: Duration.Input) => ({
     done: Deferred.make<void>(),
     duration: Effect.fromOption(Duration.fromInput(duration)),
 })) {
-    [Consumer.init]() {
+    override [Consumer.init]() {
         return Effect.forkScoped(
             this.clock.sleep(this.duration).pipe(
                 Effect.andThen(Deferred.succeed(this.done, undefined)),
