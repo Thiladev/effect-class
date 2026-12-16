@@ -6,7 +6,7 @@ import * as Consumer from "../src/Consumer.js"
 class Countdown extends Consumer.uses((duration: Duration.Input) => ({
     clock: Clock.Clock,
     done: Deferred.make<void>(),
-    duration: Effect.succeed(Duration.fromInputUnsafe(duration)),
+    duration: Effect.fromOption(Duration.fromInput(duration)),
 })) {
     [Consumer.init]() {
         return Effect.forkScoped(
