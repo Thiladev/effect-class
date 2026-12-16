@@ -9,11 +9,11 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B 
 
 class Settings extends Context.Service<Settings, { readonly prefix: string }>()("test/Settings") {}
 
-describe("EffectClass.uses", () => {
+describe("EffectClass.of", () => {
     test("make resolves captures before field initialization and resolves them anew on each run", async () => {
         let captures = 0
 
-        class Job extends EffectClass.uses({
+        class Job extends EffectClass.of({
             settings: Settings,
             sequence: Effect.sync(() => ({ value: ++captures })),
         }) {
@@ -35,7 +35,7 @@ describe("EffectClass.uses", () => {
     })
 
     test("the constructor accepts resolved values and installs readonly fields", () => {
-        class Job extends EffectClass.uses({
+        class Job extends EffectClass.of({
             settings: Settings,
             suffix: Effect.succeed("default"),
         }) {
@@ -57,7 +57,7 @@ describe("EffectClass.uses", () => {
         const failure = new Error("capture failed")
         let constructed = false
 
-        class Job extends EffectClass.uses({ value: Effect.fail(failure) }) {
+        class Job extends EffectClass.of({ value: Effect.fail(failure) }) {
             constructor(fields: { readonly value: never }) {
                 super(fields)
                 constructed = true
@@ -75,7 +75,7 @@ describe("EffectClass.with", () => {
     test("extends an abstract parent, accumulates captures, and keeps parent statics", async () => {
         class Limit extends Context.Service<Limit, number>()("test/Limit") {}
 
-        abstract class Base extends EffectClass.uses({ settings: Settings }) {
+        abstract class Base extends EffectClass.of({ settings: Settings }) {
             static readonly category = "jobs"
             abstract readonly label: string
         }
@@ -105,7 +105,7 @@ describe("EffectClass.with", () => {
     })
 
     test("a plain subclass can still make instances after a branch adds captures", async () => {
-        class Base extends EffectClass.uses({ id: Effect.succeed(12) }) {}
+        class Base extends EffectClass.of({ id: Effect.succeed(12) }) {}
         const Extended = Base.with({ extra: Effect.die("capture belongs to the extended branch") })
 
         class Plain extends Base {
@@ -120,7 +120,7 @@ describe("EffectClass.with", () => {
     })
 
     test("rejects a capture name inherited from an ancestor", () => {
-        class Base extends EffectClass.uses({ id: Effect.succeed(12) }) {}
+        class Base extends EffectClass.of({ id: Effect.succeed(12) }) {}
         class Child extends Base.with({ name: Effect.succeed("child") }) {}
 
         expect(() => {
@@ -134,7 +134,7 @@ describe("EffectClass.init", () => {
     test("an override can initialize the parent and then use the child's captures", async () => {
         const events: Array<string> = []
 
-        class Parent extends EffectClass.uses({ prefix: Effect.succeed("job") }) {
+        class Parent extends EffectClass.of({ prefix: Effect.succeed("job") }) {
             override get [EffectClass.init]() {
                 return Hook.make(Effect.sync(() => {
                     events.push(this.label)
@@ -163,7 +163,7 @@ describe("EffectClass.init", () => {
     test("init runs once per instance and reading it afterwards replays without running again", async () => {
         let runs = 0
 
-        class Job extends EffectClass.uses({}) {
+        class Job extends EffectClass.of({}) {
             override get [EffectClass.init]() {
                 return Hook.make(Effect.sync(() => { runs++ }))
             }
@@ -183,7 +183,7 @@ describe("EffectClass.init", () => {
     })
 
     test("a class without init gets the default, which does nothing", async () => {
-        class Job extends EffectClass.uses({ id: Effect.succeed(1) }) {}
+        class Job extends EffectClass.of({ id: Effect.succeed(1) }) {}
 
         const make = Job.make()
         expect<Equal<typeof make, Effect.Effect<Job, never, never>>>(true).toBe(true)
@@ -196,7 +196,7 @@ describe("EffectClass.init", () => {
         }
         const failure = new SetupError("init failed")
 
-        class Job extends EffectClass.uses({}) {
+        class Job extends EffectClass.of({}) {
             override get [EffectClass.init]() {
                 return Hook.make(Settings.pipe(Effect.andThen(Effect.fail(failure))))
             }
@@ -215,7 +215,7 @@ describe("EffectClass.init", () => {
     test("Layer.effect keeps the init worker alive during use and stops it when the layer closes", async () => {
         const events: Array<string> = []
 
-        class Worker extends EffectClass.uses({
+        class Worker extends EffectClass.of({
             settings: Settings,
             started: Deferred.make<void>(),
         }) {

@@ -12,7 +12,7 @@ bun add effect-classes effect@^4
 
 ## EffectClass
 
-`EffectClass` helps you build classes with effectful fields and lifecycles. Extend `EffectClass.uses({...})` with a record of effects and service tags. The resulting class has a static `make()` that acts as the class' constructor: it resolves the inputs and installs the results as readonly fields in the new instance.
+`EffectClass` helps you build classes with effectful fields and lifecycles. Extend `EffectClass.of({...})` with a record of effects and service tags. The resulting class has a static `make()` that acts as the class' constructor: it resolves the inputs and installs the results as readonly fields in the new instance.
 
 Optionally declare a `[EffectClass.init]()` method if you need to add construction-time logic. Its error and requirements channels are reflected by those of `make()`.
 
@@ -39,7 +39,7 @@ const dbLayer = Layer.succeed(Db, {
     find: (id) => Effect.succeed(id === "1" ? { id, name: "Ada" } : undefined),
 })
 
-class UserRepo extends EffectClass.uses({
+class UserRepo extends EffectClass.of({
     db: Db,
     hits: Ref.make(0),
 }) {
@@ -78,7 +78,7 @@ const result = await Effect.runPromise(lookup)
 Use `Effect.fn` for named, traced operations, or `Effect.fnUntraced` if you just want the generator syntax. Pass `{ self: this }` to use the instance inside each generator.
 
 ```ts
-class UserRepo extends EffectClass.uses({
+class UserRepo extends EffectClass.of({
     db: Db,
     hits: Ref.make(0),
 }) {
@@ -117,14 +117,14 @@ const UserRepoLive = Layer.effect(UserRepoService, UserRepo.make()).pipe(
 
 ### Passing arguments to `make`
 
-Pass a function to `EffectClass.uses` when class instantiation depends on arguments. Its parameters become the parameters of `make()`. You can use as many as you require. Here, `Countdown.make("5 seconds")` passes the duration to the function, which parses it into one of the fields.
+Pass a function to `EffectClass.of` when class instantiation depends on arguments. Its parameters become the parameters of `make()`. You can use as many as you require. Here, `Countdown.make("5 seconds")` passes the duration to the function, which parses it into one of the fields.
 
 ```ts
 import { Clock, Deferred, Duration, Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { EffectClass } from "effect-classes"
 
-class Countdown extends EffectClass.uses(
+class Countdown extends EffectClass.of(
     (duration: Duration.Input) => ({
         clock: Clock.Clock,
         done: Deferred.make<void>(),
@@ -158,7 +158,7 @@ await Effect.runPromise(program)
 
 #### Arguments in the init hook
 
-The init hook can also optionally access the same parameters as the function passed to `EffectClass.uses`. With `Countdown.make("5 seconds")`, the hook receives the original string as `duration`.
+The init hook can also optionally access the same parameters as the function passed to `EffectClass.of`. With `Countdown.make("5 seconds")`, the hook receives the original string as `duration`.
 
 ```ts
 override [EffectClass.init](duration: Duration.Input) {

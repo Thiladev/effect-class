@@ -1,11 +1,12 @@
 // biome-ignore-all lint/complexity/noArguments: Pipeable.pipeArguments takes IArguments
 // biome-ignore-all lint/complexity/noThisInStatic: static `this` must be the subclass, not Root
+// biome-ignore-all lint/complexity/noBannedTypes: `{}` is the empty spec: no captures
 import { Effect, Pipeable } from "effect"
 import * as Hook from "./Hook.js"
 
 
-// export const SpecTypeId: unique symbol = Symbol.for("@effect-classes/EffectClass/Spec")
-// export type SpecTypeId = typeof SpecTypeId
+export const EffectClassTypeId: unique symbol = Symbol.for("@effect-classes/EffectClass/EffectClass")
+export type EffectClassTypeId = typeof EffectClassTypeId
 
 export const spec: unique symbol = Symbol.for("@effect-classes/EffectClass/spec")
 export type spec = typeof spec
@@ -24,7 +25,7 @@ extends Pipeable.Pipeable {
         ...args: Class.Args<S>
     ): Effect.Effect<T, Class.SpecError<S> | Class.InitError<T>, Class.SpecServices<S> | Class.InitServices<T>>
 
-    with<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.Spec>(
+    with<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.AnySpec>(
         this: Self,
         spec: Class.with_.Compatible<S, S2>,
     ): Class.with_.Result<Self, Class.with_.Merge<S, S2>, Class.Fields<S2>>
@@ -36,8 +37,8 @@ export type Instance<S, E, R> =
     & { get [init](): Hook.Hook<E, R> }
 
 export declare namespace Class {
-    export type Members = Record<string | number | symbol, Effect.Effect<any, any, any>>
-    export type Spec = Members | ((...args: any[]) => Members)
+    export type AnyMembers = Record<string | number | symbol, Effect.Effect<any, any, any>>
+    export type AnySpec = AnyMembers | ((...args: any[]) => AnyMembers)
 
     export type Resolved<S> = S extends (...args: any[]) => infer R ? R : S
     export type Args<S> = S extends (...args: infer A) => any ? A : []
@@ -54,31 +55,35 @@ export declare namespace Class {
             & Omit<Self, "prototype" | "make" | "with">
 
         /** A key the parent already captures may be captured again, if its value is assignable to the parent's. */
-        export type Compatible<S, S2> = S2 extends (...args: infer A) => infer R
-            ? (...args: A) => R & Narrowing<S, R>
-            : S2 & Narrowing<S, S2>
-
-        type Narrowing<S, M> = { readonly [K in keyof Fields<S> & keyof M]: Effect.Effect<Fields<S>[K], any, any> }
+        export type Compatible<S, S2> = [keyof Fields<S>] extends [never]
+            ? S2
+            : S2 extends (...args: infer A) => infer R
+                ? (...args: A) => R & Narrowing<S, R>
+                : S2 & Narrowing<S, S2>
 
         /** The child's captures replace the parent's under the same key. */
-        export type Merge<S, S2> = [S, S2] extends [Members, Members]
-            ? Omit<S, keyof S2> & S2
-            : (...args: Args<S> extends [] ? Args<S2> : Args<S>) => Omit<Resolved<S>, keyof Resolved<S2>> & Resolved<S2>
+        export type Merge<S, S2> = IsEmpty<S> extends true
+            ? S2
+            : [S, S2] extends [AnyMembers, AnyMembers]
+                ? Omit<S, keyof S2> & S2
+                : (...args: Args<S> extends [] ? Args<S2> : Args<S>) => Omit<Resolved<S>, keyof Resolved<S2>> & Resolved<S2>
+
+        /** A plain object spec with no captures. Not `extends {}`: every object type does. */
+        type IsEmpty<S> = S extends (...args: any[]) => any
+            ? false
+            : [keyof S] extends [never] ? true : false
+
+        type Narrowing<S, M> = { readonly [K in keyof Fields<S> & keyof M]: Effect.Effect<Fields<S>[K], any, any> }
     }
 }
 
 
-interface AnyClass {
-    [spec]: Class.Spec
-    new(fields: Class.Fields<Class.Spec>): {
-        readonly [init]: Hook.Hook<unknown, unknown>
-    }
-}
+type AnyClass = Class<Class.AnySpec, Instance<Class.AnySpec, unknown, unknown>>
 
-class Root {
-    static [spec]: Class.Spec = {}
+class EffectClassImpl {
+    static [spec]: Class.AnySpec = {}
 
-    static with(this: AnyClass, fields: Class.Spec) {
+    static with(this: AnyClass, fields: Class.AnySpec) {
         const parent = this[spec]
         return class extends this {
             static override [spec] = (...args: any[]) => ({
@@ -134,9 +139,9 @@ class Root {
     }
 }
 
-const resolve = (spec: Class.Spec, args: any[]) => typeof spec === "function" ? spec(...args) : spec
+const resolve = (spec: Class.AnySpec, args: any[]) => typeof spec === "function" ? spec(...args) : spec
 
 
-export const uses = <const S extends Class.Spec>(
-    spec: S,
-): Class<S> => (Root as any).with(spec)
+export const EffectClass: Class<{}, Instance<{}, never, never>> = EffectClassImpl as Class<{}, Instance<{}, never, never>>
+
+export const of = <const S extends Class.AnySpec>(spec: S) => EffectClass.with(spec)

@@ -25,7 +25,7 @@ const chat: ChatTransport = {
 
 
 // Base class: captures a transport and a log of sent messages
-class Notifier extends EffectClass.uses({
+class Notifier extends EffectClass.of({
     transport: Effect.succeed<Transport>(console_),
     sent: Ref.make<ReadonlyArray<string>>([]),
 }) {

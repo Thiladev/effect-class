@@ -4,7 +4,7 @@ import * as EffectClass from "../src/EffectClass.js"
 import * as Hook from "../src/Hook.js"
 
 
-class Countdown extends EffectClass.uses((duration: Duration.Input) => ({
+class Countdown extends EffectClass.of((duration: Duration.Input) => ({
     clock: Clock.Clock,
     done: Deferred.make<void>(),
     duration: Effect.fromOption(Duration.fromInput(duration)),
