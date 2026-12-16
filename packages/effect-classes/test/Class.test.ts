@@ -119,14 +119,25 @@ describe("Class.extend", () => {
         expect(plain.label).toBe("job-12")
     })
 
-    test("rejects a capture name inherited from an ancestor", () => {
-        class Base extends Class.of({ id: Effect.succeed(12) }) {}
+    test("an inherited capture can be overridden with an assignable type, and the override wins", async () => {
+        class Base extends Class.of({ id: Effect.succeed<number>(12) }) {}
         class Child extends Base.extend({ name: Effect.succeed("child") }) {}
+        class Override extends Child.extend({ id: Effect.succeed(13 as const) }) {}
 
-        expect(() => {
-            // @ts-expect-error An inherited capture name cannot be reused.
-            Child.extend({ id: Effect.succeed(13) })
-        }).toThrow(/Already captured.*\bid\b/)
+        const make = Override.make()
+        expect<Equal<typeof make, Effect.Effect<Override, never, never>>>(true).toBe(true)
+
+        const instance = await Effect.runPromise(make)
+        expect<Equal<typeof instance.id, 13>>(true).toBe(true)
+        expect(instance.id).toBe(13)
+        expect(instance.name).toBe("child")
+    })
+
+    test("an inherited capture cannot be overridden with an incompatible type", () => {
+        class Base extends Class.of({ id: Effect.succeed<number>(12) }) {}
+
+        // @ts-expect-error A string is not assignable to the inherited number field.
+        void Base.extend({ id: Effect.succeed("thirteen") })
     })
 })
 
