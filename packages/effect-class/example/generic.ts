@@ -7,9 +7,12 @@ import * as Class from "../src/Class.js"
 class Store<T> extends Class.of((initial: ReadonlyArray<any> = []) => ({
     items: Ref.make<ReadonlyArray<any>>(initial),
 })) {
-    // Narrowing with `declare` makes TypeScript treat `items` as declared here, so it
-    // must only be read lazily (in closures or getters), not in a field initializer.
+    // Narrow the inherited field type without emitting a new field.
     declare readonly items: Ref.Ref<ReadonlyArray<T>>
+
+    static from<T>(initial: ReadonlyArray<T>) {
+        return Store.make<Store<T>>(initial)
+    }
 
     readonly add = (item: T) => Ref.update(this.items, (items) => [...items, item])
     get all() {
@@ -26,14 +29,13 @@ interface User {
 }
 
 const program = Effect.gen(function*() {
-    // Pass the instance type explicitly, otherwise T is inferred as unknown
     const users = yield* Store.make<Store<User>>([{ id: 1, name: "Ada" }])
     yield* users.add({ id: 2, name: "Grace" })
 
     const grace = yield* users.find((user) => user.name === "Grace")
     yield* Effect.log(grace)
 
-    const numbers = yield* Store.make<Store<number>>()
+    const numbers = yield* Store.from([1, 2])
     yield* numbers.add(42)
     yield* Effect.log(yield* numbers.all)
 })
