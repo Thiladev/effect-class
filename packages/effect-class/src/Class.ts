@@ -180,4 +180,4 @@ const merge = (parent: Class.AnySource, child: Class.AnySource): Class.AnySource
 
 export const Root = EffectClassImpl as Class<{}, Instance<{}, never, never>>
 
-export const of = <const S extends Class.AnySpec>(spec: S) => Root.extend(spec)
+export const of = <const S extends Class.AnySpec = {}>(spec: S = {} as S) => Root.extend(spec)

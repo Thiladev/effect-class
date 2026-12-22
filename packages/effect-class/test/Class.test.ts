@@ -69,6 +69,24 @@ describe("Class.of", () => {
         expect(error).toBe(failure)
         expect(constructed).toBe(false)
     })
+
+    test("no argument is the same as an empty record", async () => {
+        const Empty = Class.of()
+        const EmptyRecord = Class.of({})
+        expect<Equal<typeof Empty, typeof EmptyRecord>>(true).toBe(true)
+
+        class Job extends Class.of() {
+            readonly label = "job"
+        }
+        class Child extends Job.extend({ id: Effect.succeed(1) }) {}
+
+        const make = Job.make()
+        expect<Equal<typeof make, Effect.Effect<Job, never, never>>>(true).toBe(true)
+        expect((await Effect.runPromise(make)).label).toBe("job")
+
+        const child = await Effect.runPromise(Child.make())
+        expect([child.label, child.id]).toEqual(["job", 1])
+    })
 })
 
 describe("Class.of with a function returning a record", () => {
