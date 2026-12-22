@@ -66,7 +66,7 @@ export declare namespace Class {
         export type Compatible<S, S2> = [keyof Fields<S>] extends [never]
             ? S2
             : S2 extends (...args: infer A) => infer R
-                ? (...args: [MergeArgs<Args<S>, A>] extends [never] ? Args<S> : A) => R & Narrowing<S, R>
+                ? (...args: ((...args: Args<S>) => void) extends ((...args: A) => void) ? A : Args<S>) => R & Narrowing<S, R>
                 : S2 & Narrowing<S, S2>
 
         export type Merge<S, S2> = IsEmpty<S> extends true
@@ -75,19 +75,9 @@ export declare namespace Class {
                 ? MergeSource<S, S2>
                 : (...args: MergeArgs<Args<S>, Args<S2>>) => MergeSource<S, S2>
 
-        type MergeArgs<A extends any[], B extends any[]> = true extends Accepts<A, B> | Accepts<B, A>
-            ? Required<A> extends [...Required<B>, any, ...any[]] ? MergeEach<A, B> : MergeEach<B, A>
-            : never
-
-        type MergeEach<Long extends any[], Short extends any[]> = {
-            [I in keyof Long]: I extends keyof Short ? MergeArg<Long[I], Short[I]> : Long[I]
-        }
-
-        type MergeArg<A, B> = [A, keyof B] extends [B, keyof A]
-            ? A
-            : [B, keyof A] extends [A, keyof B] ? B : A & B
-
-        type Accepts<P extends any[], A extends any[]> = ((...args: P) => void) extends ((...args: A) => void) ? true : false
+        type MergeArgs<A extends any[], B extends any[]> = Required<A> extends [...Required<B>, any, ...any[]]
+            ? { [I in keyof A]: I extends keyof B ? A[I] & B[I] : A[I] }
+            : { [I in keyof B]: I extends keyof A ? A[I] & B[I] : B[I] }
 
         type MergeSource<S, S2> = [Source<S>, Source<S2>] extends [AnyRecordSource, AnyRecordSource]
             ? Omit<Source<S>, keyof Source<S2>> & Source<S2>
