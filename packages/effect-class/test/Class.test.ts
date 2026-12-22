@@ -72,7 +72,7 @@ describe("Class.of", () => {
 })
 
 describe("Class.of with a function returning a record", () => {
-    test("make passes every argument to the function, on each run", async () => {
+    test("make passes its arguments to the function", async () => {
         const calls: Array<[string, number]> = []
 
         class Job extends Class.of((name: string, size: number) => {
@@ -99,7 +99,7 @@ describe("Class.of with a function returning a record", () => {
 })
 
 describe("Class.of with an effect", () => {
-    test("make installs the returned object's properties as readonly fields and runs the effect anew each time", async () => {
+    test("the returned object's properties become readonly fields", async () => {
         let runs = 0
 
         class Job extends Class.of(Effect.gen(function*() {
@@ -126,7 +126,7 @@ describe("Class.of with an effect", () => {
         expect(Reflect.set(first, "run", 0)).toBe(false)
     })
 
-    test("a service key is run as an effect even though it is also a function", async () => {
+    test("accepts a service key", async () => {
         class Job extends Class.of(Settings) {}
 
         const make = Job.make()
@@ -136,14 +136,14 @@ describe("Class.of with an effect", () => {
         expect(job.prefix).toBe("job")
     })
 
-    test("an effect that does not return an object is rejected", () => {
+    test("rejects an effect that does not return an object", () => {
         // @ts-expect-error A number has no properties to install.
         void Class.of(Effect.succeed(1))
     })
 })
 
 describe("Class.of with a function returning an effect", () => {
-    test("make passes every argument to the function and keeps the effect's error and services", async () => {
+    test("make passes its arguments to the function", async () => {
         class SizeError extends Error {
             readonly _tag = "SizeError"
         }
@@ -244,7 +244,7 @@ describe("Class.extend with effects and functions", () => {
         return value
     })
 
-    test("an overridden effect is skipped when parent and child are both records", async () => {
+    test("record + record: the overridden parent effect does not run", async () => {
         const events: Array<string> = []
 
         class Parent extends Class.of({
@@ -258,7 +258,7 @@ describe("Class.extend with effects and functions", () => {
         expect(events.toSorted()).toEqual(["child name", "parent id"])
     })
 
-    test("an effect parent runs before a record child, and the child's fields win", async () => {
+    test("effect + record: the parent runs first and the child's fields win", async () => {
         const events: Array<string> = []
 
         class Parent extends Class.of(track(events, "parent", { id: 1, name: "parent" })) {}
@@ -273,7 +273,7 @@ describe("Class.extend with effects and functions", () => {
         expect(events).toEqual(["parent", "child"])
     })
 
-    test("a record parent runs in full before an effect child, including the overridden effect", async () => {
+    test("record + effect: the overridden parent effect still runs", async () => {
         const events: Array<string> = []
 
         class Parent extends Class.of({
@@ -287,7 +287,7 @@ describe("Class.extend with effects and functions", () => {
         expect(events).toEqual(["parent id", "parent name", "child"])
     })
 
-    test("errors and services from both sides are kept when either one is an effect", async () => {
+    test("make has the errors and services of both parent and child", async () => {
         class ParentError extends Error {
             readonly _tag = "ParentError"
         }
@@ -310,7 +310,7 @@ describe("Class.extend with effects and functions", () => {
         expect(error).toBe(failure)
     })
 
-    test("a child function adds arguments to a parent without any", async () => {
+    test("child can take arguments when the parent takes none", async () => {
         class Parent extends Class.of(Effect.succeed({ id: 1 })) {}
         class Child extends Parent.extend((name: string) => ({ name: Effect.succeed(name) })) {}
 
@@ -319,7 +319,7 @@ describe("Class.extend with effects and functions", () => {
         expect([child.id, child.name]).toEqual([1, "child"])
     })
 
-    test("parent and child functions both receive the arguments declared by the parent", async () => {
+    test("child can take fewer arguments than the parent", async () => {
         class Parent extends Class.of((name: string, size: number) => ({
             name: Effect.succeed(name),
             size: Effect.succeed(size),
@@ -331,7 +331,62 @@ describe("Class.extend with effects and functions", () => {
         expect([child.name, child.size, child.label]).toEqual(["resize", 3, "child-resize"])
     })
 
-    test("an effect cannot override, or be overridden, with an incompatible type", () => {
+    test("child can add required arguments", async () => {
+        class Parent extends Class.of((name: string) => ({ name: Effect.succeed(name) })) {}
+        class Child extends Parent.extend((name: string, size: number) => ({
+            label: Effect.succeed(`${name}-${size}`),
+        })) {}
+        class GrandChild extends Child.extend((_name: string, _size: number, urgent: boolean) =>
+            Effect.succeed({ urgent })
+        ) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [name: string, size: number]>>(true).toBe(true)
+        expect<Equal<Parameters<typeof GrandChild.make>, [_name: string, _size: number, urgent: boolean]>>(true).toBe(true)
+        // @ts-expect-error The argument added by the child is required.
+        void Child.make("resize")
+
+        const instance = await Effect.runPromise(GrandChild.make("resize", 3, true))
+        expect([instance.name, instance.label, instance.urgent]).toEqual(["resize", "resize-3", true])
+    })
+
+    test("child can add optional arguments", () => {
+        class Parent extends Class.of((name: string) => ({ name: Effect.succeed(name) })) {}
+        class Child extends Parent.extend((_name: string, size?: number) => ({ size: Effect.succeed(size) })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [_name: string, size?: number]>>(true).toBe(true)
+    })
+
+    test("child without arguments keeps the parent's optional arguments", () => {
+        class Parent extends Class.of((name?: string) => ({ name: Effect.succeed(name) })) {}
+        class Child extends Parent.extend(() => ({ extra: Effect.succeed(true) })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [name?: string]>>(true).toBe(true)
+    })
+
+    test("child can narrow the type of a parent argument", () => {
+        class Parent extends Class.of((id: string | number) => ({ id: Effect.succeed(id) })) {}
+        class Child extends Parent.extend((id: number) => ({ next: Effect.succeed(id + 1) })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [id: number]>>(true).toBe(true)
+    })
+
+    test("make keeps the parent's argument type when the child accepts a wider one", () => {
+        class Parent extends Class.of((name: string) => ({ name: Effect.succeed(name) })) {}
+        class Child extends Parent.extend((name: string | number) => ({ copy: Effect.succeed(name) })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [name: string]>>(true).toBe(true)
+    })
+
+    test("child cannot change the type of a parent argument to an incompatible one", () => {
+        class Parent extends Class.of((name: string) => ({ name: Effect.succeed(name) })) {}
+
+        // @ts-expect-error The parent's first argument is a string, not a number.
+        void Parent.extend((size: number) => ({ size: Effect.succeed(size) }))
+        // @ts-expect-error The parent's first argument is a string, not a number.
+        void Parent.extend((size: number, count: number) => Effect.succeed({ total: size * count }))
+    })
+
+    test("child cannot override a field with an incompatible type", () => {
         class FromEffect extends Class.of(Effect.succeed({ id: 12 })) {}
         class FromRecord extends Class.of({ id: Effect.succeed<number>(12) }) {}
 
@@ -343,6 +398,75 @@ describe("Class.extend with effects and functions", () => {
         void FromRecord.extend(Effect.succeed({ id: "thirteen" }))
         // @ts-expect-error A string is not assignable to the inherited number field.
         void FromRecord.extend(() => Effect.succeed({ id: "thirteen" }))
+    })
+})
+
+describe("Class.extend with object arguments", () => {
+    class Parent extends Class.of((options: { a: string }) => ({ a: Effect.succeed(options.a) })) {}
+    class OptionalParent extends Class.of((options: { a: string, c?: boolean }) => ({
+        a: Effect.succeed(options.a),
+        c: Effect.succeed(options.c),
+    })) {}
+
+    test("child can add a required property", async () => {
+        class Child extends Parent.extend((options: { a: string, b: number }) => ({ b: Effect.succeed(options.b) })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [options: { a: string, b: number }]>>(true).toBe(true)
+        // @ts-expect-error `b` is required.
+        void Child.make({ a: "x" })
+
+        const child = await Effect.runPromise(Child.make({ a: "x", b: 1 }))
+        expect([child.a, child.b]).toEqual(["x", 1])
+    })
+
+    test("child can add an optional property", async () => {
+        class Child extends Parent.extend((options: { a: string, b?: number }) => ({ b: Effect.succeed(options.b) })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [options: { a: string, b?: number }]>>(true).toBe(true)
+        const child = await Effect.runPromise(Child.make({ a: "x", b: 1 }))
+        expect([child.a, child.b]).toEqual(["x", 1])
+        expect((await Effect.runPromise(Child.make({ a: "x" }))).b).toBeUndefined()
+    })
+
+    test("child can leave out the parent's optional property", async () => {
+        class Child extends OptionalParent.extend((options: { a: string }) => ({ copy: Effect.succeed(options.a) })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [options: { a: string, c?: boolean }]>>(true).toBe(true)
+        const child = await Effect.runPromise(Child.make({ a: "x", c: true }))
+        expect([child.a, child.c, child.copy]).toEqual(["x", true, "x"])
+    })
+
+    test("child can add a property without losing the parent's optional one", async () => {
+        class Child extends OptionalParent.extend((options: { a: string, b: number }) => ({
+            b: Effect.succeed(options.b),
+        })) {}
+
+        // @ts-expect-error `b` is required.
+        void Child.make({ a: "x", c: true })
+
+        const child = await Effect.runPromise(Child.make({ a: "x", b: 1, c: true }))
+        expect([child.a, child.b, child.c]).toEqual(["x", 1, true])
+        expect((await Effect.runPromise(Child.make({ a: "x", b: 1 }))).c).toBeUndefined()
+    })
+
+    test("child can add a property and another argument", async () => {
+        class Child extends Parent.extend((options: { a: string, b?: number }, size: number) => ({
+            b: Effect.succeed(options.b),
+            size: Effect.succeed(size),
+        })) {}
+
+        const child = await Effect.runPromise(Child.make({ a: "x", b: 1 }, 2))
+        expect([child.a, child.b, child.size]).toEqual(["x", 1, 2])
+    })
+
+    test("child must repeat the parent's required properties", () => {
+        // @ts-expect-error `a` is missing.
+        void Parent.extend((options: { b: number }) => ({ b: Effect.succeed(options.b) }))
+    })
+
+    test("child cannot change the type of a parent property to an incompatible one", () => {
+        // @ts-expect-error `a` is a string in the parent.
+        void Parent.extend((options: { a: number, b: number }) => ({ b: Effect.succeed(options.b) }))
     })
 })
 
@@ -664,7 +788,7 @@ describe("Class.init", () => {
 })
 
 describe("Class utilities", () => {
-    test("isClass recognizes effect classes only", async () => {
+    test("isClass is true only for classes made with Class", async () => {
         class Job extends Class.of({ id: Effect.succeed(1) }) {}
         class Plain {}
 
@@ -675,7 +799,7 @@ describe("Class utilities", () => {
         expect(Class.isClass(undefined)).toBe(false)
     })
 
-    test("classes and instances can be piped", async () => {
+    test("pipe works on classes and instances", async () => {
         class Job extends Class.of({ id: Effect.succeed(1) }) {}
 
         const job = await Effect.runPromise(Job.pipe((self) => self.make()))
