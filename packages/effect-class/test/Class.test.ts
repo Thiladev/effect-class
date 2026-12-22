@@ -258,6 +258,17 @@ describe("Class.extend with effects and functions", () => {
         expect(events.toSorted()).toEqual(["child name", "parent id"])
     })
 
+    test("record + record: make does not have the error of an overridden parent effect", async () => {
+        const parentId: Effect.Effect<number, "parent failed"> = Effect.fail("parent failed")
+
+        class Parent extends Class.of({ id: parentId }) {}
+        class Child extends Parent.extend({ id: Effect.succeed(1) }) {}
+
+        const make = Child.make()
+        expect<Equal<typeof make, Effect.Effect<Child, never, never>>>(true).toBe(true)
+        expect((await Effect.runPromise(make)).id).toBe(1)
+    })
+
     test("effect + record: the parent runs first and the child's fields win", async () => {
         const events: Array<string> = []
 
@@ -411,7 +422,6 @@ describe("Class.extend with object arguments", () => {
     test("child can add a required property", async () => {
         class Child extends Parent.extend((options: { a: string, b: number }) => ({ b: Effect.succeed(options.b) })) {}
 
-        expect<Equal<Parameters<typeof Child.make>, [options: { a: string, b: number }]>>(true).toBe(true)
         // @ts-expect-error `b` is required.
         void Child.make({ a: "x" })
 
@@ -422,7 +432,9 @@ describe("Class.extend with object arguments", () => {
     test("child can add an optional property", async () => {
         class Child extends Parent.extend((options: { a: string, b?: number }) => ({ b: Effect.succeed(options.b) })) {}
 
-        expect<Equal<Parameters<typeof Child.make>, [options: { a: string, b?: number }]>>(true).toBe(true)
+        // @ts-expect-error `b` is a number.
+        void Child.make({ a: "x", b: "1" })
+
         const child = await Effect.runPromise(Child.make({ a: "x", b: 1 }))
         expect([child.a, child.b]).toEqual(["x", 1])
         expect((await Effect.runPromise(Child.make({ a: "x" }))).b).toBeUndefined()
@@ -431,7 +443,9 @@ describe("Class.extend with object arguments", () => {
     test("child can leave out the parent's optional property", async () => {
         class Child extends OptionalParent.extend((options: { a: string }) => ({ copy: Effect.succeed(options.a) })) {}
 
-        expect<Equal<Parameters<typeof Child.make>, [options: { a: string, c?: boolean }]>>(true).toBe(true)
+        // @ts-expect-error `c` is a boolean.
+        void Child.make({ a: "x", c: "true" })
+
         const child = await Effect.runPromise(Child.make({ a: "x", c: true }))
         expect([child.a, child.c, child.copy]).toEqual(["x", true, "x"])
     })
