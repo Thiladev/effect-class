@@ -26,9 +26,9 @@ extends Pipeable.Pipeable {
         ...args: Class.Args<S>
     ): Effect.Effect<T, Class.SpecError<S> | Class.InitError<T>, Class.SpecServices<S> | Class.InitServices<T>>
 
-    extend<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.AnySpec>(
+    extend<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.AnySpec = {}>(
         this: Self,
-        spec: Class.extend.Compatible<S, S2>,
+        spec?: Class.extend.Compatible<S, S2>,
     ): Class.extend.Result<Self, Class.extend.Merge<S, S2>, Class.Fields<S2>>
 }
 
@@ -110,7 +110,7 @@ class EffectClassImpl {
     static readonly [ClassTypeId] = ClassTypeId
     static readonly [spec]: Class.AnySpec = {}
 
-    static extend(this: AnyClass, fields: Class.AnySpec) {
+    static extend(this: AnyClass, fields: Class.AnySpec = {}) {
         const parent = this[spec]
         return class extends this {
             static override [spec] = (...args: any[]) => merge(
