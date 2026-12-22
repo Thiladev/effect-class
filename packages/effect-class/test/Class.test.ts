@@ -428,6 +428,32 @@ describe("Class.extend with effects and functions", () => {
         // @ts-expect-error A string is not assignable to the inherited number field.
         void FromRecord.extend(() => Effect.succeed({ id: "thirteen" }))
     })
+
+    test("no argument is the same as an empty record", async () => {
+        class FromRecord extends Class.of({ settings: Settings }) {}
+        class FromEffect extends Class.of(Effect.succeed({ id: 1 })) {}
+        class FromFunction extends Class.of((name: string) => ({ name: Effect.succeed(name) })) {}
+
+        const Extended = FromRecord.extend()
+        const ExtendedWithRecord = FromRecord.extend({})
+        expect<Equal<typeof Extended, typeof ExtendedWithRecord>>(true).toBe(true)
+
+        class RecordChild extends FromRecord.extend() {
+            readonly label = this.settings.prefix
+        }
+        class EffectChild extends FromEffect.extend() {}
+        class FunctionChild extends FromFunction.extend() {}
+
+        const make = RecordChild.make()
+        expect<Equal<typeof make, Effect.Effect<RecordChild, never, Settings>>>(true).toBe(true)
+        expect<Equal<Parameters<typeof FunctionChild.make>, [name: string]>>(true).toBe(true)
+
+        const child = await Effect.runPromise(make.pipe(Effect.provideService(Settings, { prefix: "job" })))
+        expect(child).toBeInstanceOf(FromRecord)
+        expect(child.label).toBe("job")
+        expect((await Effect.runPromise(EffectChild.make())).id).toBe(1)
+        expect((await Effect.runPromise(FunctionChild.make("resize"))).name).toBe("resize")
+    })
 })
 
 describe("Class.extend with object arguments", () => {
