@@ -38,14 +38,22 @@ export type Instance<S, E, R> =
     & { get [init](): Hook.Hook<E, R> }
 
 export declare namespace Class {
-    export type AnyMembers = Record<string | number | symbol, Effect.Effect<any, any, any>>
-    export type AnySpec = AnyMembers | ((...args: any[]) => AnyMembers)
+    export type AnyRecordSource = Record<string | number | symbol, Effect.Effect<any, any, any>>
+    export type AnyEffectSource = Effect.Effect<Record<string | number | symbol, any>, any, any>
+    export type AnySource = AnyRecordSource | AnyEffectSource
+    export type AnySpec = AnySource | ((...args: any[]) => AnySource)
 
-    export type Resolved<S> = S extends (...args: any[]) => infer R ? R : S
+    export type Source<S> = S extends (...args: any[]) => infer R ? R : S
     export type Args<S> = S extends (...args: infer A) => any ? A : []
-    export type Fields<S> = { readonly [K in keyof Resolved<S>]: Effect.Success<Resolved<S>[K]> }
-    export type SpecError<S> = Effect.Error<Resolved<S>[keyof Resolved<S>]>
-    export type SpecServices<S> = Effect.Services<Resolved<S>[keyof Resolved<S>]>
+    export type Fields<S> = Source<S> extends Effect.Effect<infer A, any, any>
+        ? Readonly<A>
+        : { readonly [K in keyof Source<S>]: Effect.Success<Source<S>[K]> }
+    export type SpecError<S> = Source<S> extends Effect.Effect<any, infer E, any>
+        ? E
+        : Effect.Error<Source<S>[keyof Source<S>]>
+    export type SpecServices<S> = Source<S> extends Effect.Effect<any, any, infer R>
+        ? R
+        : Effect.Services<Source<S>[keyof Source<S>]>
 
     export type InitError<T> = T extends { readonly [init]: infer H } ? Hook.Hook.Error<H> : never
     export type InitServices<T> = T extends { readonly [init]: infer H } ? Hook.Hook.Services<H> : never
@@ -63,22 +71,36 @@ export declare namespace Class {
 
         export type Merge<S, S2> = IsEmpty<S> extends true
             ? S2
-            : [S, S2] extends [AnyMembers, AnyMembers]
-                ? Omit<S, keyof S2> & S2
-                : (...args: Args<S> extends [] ? Args<S2> : Args<S>) => Omit<Resolved<S>, keyof Resolved<S2>> & Resolved<S2>
+            : [S, S2] extends [AnySource, AnySource]
+                ? MergeSource<S, S2>
+                : (...args: Args<S> extends [] ? Args<S2> : Args<S>) => MergeSource<S, S2>
+
+        type MergeSource<S, S2> = [Source<S>, Source<S2>] extends [AnyRecordSource, AnyRecordSource]
+            ? Omit<Source<S>, keyof Source<S2>> & Source<S2>
+            : Effect.Effect<
+                Omit<Fields<S>, keyof Fields<S2>> & Fields<S2>,
+                SpecError<S> | SpecError<S2>,
+                SpecServices<S> | SpecServices<S2>
+            >
 
         type IsEmpty<S> = S extends (...args: any[]) => any
             ? false
             : [keyof S] extends [never] ? true : false
 
-        type Narrowing<S, M> = { readonly [K in keyof Fields<S> & keyof M]: Effect.Effect<Fields<S>[K], any, any> }
+        type Narrowing<S, M> = M extends Effect.Effect<infer A, any, any>
+            ? Effect.Effect<{ readonly [K in keyof Fields<S> & keyof A]: Fields<S>[K] }, any, any>
+            : { readonly [K in keyof Fields<S> & keyof M]: Effect.Effect<Fields<S>[K], any, any> }
     }
 }
 
 export const isClass = (u: unknown): u is Class<unknown, Instance<unknown, unknown, unknown>> => Predicate.hasProperty(u, ClassTypeId)
 
 
-type AnyClass = Class<Class.AnySpec, Instance<Class.AnySpec, unknown, unknown>>
+interface AnyClass extends Pipeable.Pipeable {
+    readonly [ClassTypeId]: ClassTypeId
+    readonly [spec]: Class.AnySpec
+    new(fields: Record<string | number | symbol, any>): Instance<Class.AnyRecordSource, unknown, unknown>
+}
 
 class EffectClassImpl {
     static readonly [ClassTypeId] = ClassTypeId
@@ -87,21 +109,16 @@ class EffectClassImpl {
     static extend(this: AnyClass, fields: Class.AnySpec) {
         const parent = this[spec]
         return class extends this {
-            static override [spec] = (...args: any[]) => ({
-                ...resolve(parent, args),
-                ...resolve(fields, args),
-            })
+            static override [spec] = (...args: any[]) => merge(
+                applyArgs(parent, args),
+                applyArgs(fields, args),
+            )
         }
     }
 
     static make(this: AnyClass, ...args: any[]) {
         return Effect.gen({ self: this }, function*() {
-            const fields = yield* Effect.all(
-                typeof this[spec] === "function"
-                    ? this[spec](...args)
-                    : this[spec]
-            )
-            const instance = new this(fields)
+            const instance = new this(yield* runSpec(this[spec], args))
 
             const once = yield* Effect.cached(Hook.run(instance[init]))
             Object.defineProperty(instance, init, {
@@ -139,7 +156,22 @@ class EffectClassImpl {
     }
 }
 
-const resolve = (spec: Class.AnySpec, args: any[]) => typeof spec === "function" ? spec(...args) : spec
+const applyArgs = (spec: Class.AnySpec, args: any[]) =>
+    !Effect.isEffect(spec) && typeof spec === "function" ? spec(...args) : spec
+
+const runSpec = (spec: Class.AnySpec, args: any[]) => {
+    const resolved = applyArgs(spec, args)
+    return Effect.isEffect(resolved) ? resolved : Effect.all(resolved)
+}
+
+const merge = (parent: Class.AnySource, child: Class.AnySource): Class.AnySource =>
+    Effect.isEffect(parent) || Effect.isEffect(child)
+        ? Effect.zipWith(
+            runSpec(parent, []),
+            runSpec(child, []),
+            (a, b) => ({ ...a, ...b }),
+        )
+        : { ...parent, ...child }
 
 
 export const Root = EffectClassImpl as Class<{}, Instance<{}, never, never>>
