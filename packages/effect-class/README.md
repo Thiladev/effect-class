@@ -1,26 +1,51 @@
 # effect-class
 
-`effect-class` provides helpers for using TypeScript class syntax with [Effect](https://effect.website/).
+[![npm version](https://img.shields.io/npm/v/effect-class)](https://www.npmjs.com/package/effect-class)
+[![npm monthly downloads](https://img.shields.io/npm/dm/effect-class)](https://www.npmjs.com/package/effect-class)
+[![Lint](https://github.com/Thiladev/effect-class/actions/workflows/lint.yaml/badge.svg)](https://github.com/Thiladev/effect-class/actions/workflows/lint.yaml)
+[![Effect 4](https://img.shields.io/badge/Effect-4-blue)](https://effect.website/)
+
+`effect-class` provides helpers for using TypeScript class syntax with [Effect](https://effect.website/). Use it when constructing a class instance requires running effects, such as resolving a dependency or allocating state.
+
+[Quick start](#quick-start) · [Lifecycle hooks](#lifecycle-hooks) · [Construction options](#construction-options) · [Build a service](#build-a-service-from-a-class) · [Subclassing](#subclassing) · [Generic classes](#generic-classes)
 
 ## Installation
 
-The package requires Effect 4.
+Install `effect-class` alongside its Effect 4 peer dependency.
+
+```sh
+npm install effect-class effect@^4
+```
 
 ```sh
 bun add effect-class effect@^4
 ```
 
-## Class
+## Quick start
 
-`Class` helps you build classes with effectful fields and lifecycles. Extend `Class.of({...})` with a record of effects and service tags. The resulting class gets a static `make()` that acts as the class' constructor: it resolves the effects and installs the result as readonly fields in the new instance.
+Pass effects and service tags to `Class.of`. When you run `make()`, it resolves them and sets the results as readonly fields on a fresh instance. Here, `RequestCounter` gets a new `Ref` each time.
 
-Optionally override the `[Class.init]` getter if you need to add construction-time logic. `[Class.init]` should always return a `Hook`, built using `Hook.make(effect)`. Its error and requirements channels are reflected by those of `make()`.
+This mimics the dependency injection pattern commonly found in object-oriented code. The class declares what a fresh instance needs, and `make()` uses the Effect context to supply its dependencies.
 
-This mimics the dependency injection pattern commonly found in object-oriented code. The class declares what a fresh instance needs, and `make()` resolves it from the Effect context.
+```ts
+import { Effect, Ref } from "effect"
+import { Class } from "effect-class"
 
-### Example
+class RequestCounter extends Class.of({
+    count: Ref.make(0),
+}) {
+    readonly increment = Ref.updateAndGet(this.count, n => n + 1)
+}
 
-When instantiated using `make()`, `UserRepo` captures the `Db` service and creates a fresh `Ref` to count lookups. The program supplies `Db` through the `dbLayer` layer and the `init` hook's scope using `Effect.scoped`.
+const counter = await Effect.runPromise(RequestCounter.make())
+console.log(await Effect.runPromise(counter.increment)) // 1
+```
+
+## Lifecycle hooks
+
+Override the `[Class.init]` getter and return `Hook.make(effect)` to run an effect during construction. The hook's errors and requirements become part of the type of `make()`.
+
+In this example, `UserRepo.make()` resolves `Db`, allocates a lookup counter, and runs the init hook. `Effect.scoped` runs the hook's finalizer when the lookup finishes.
 
 ```ts
 import { Context, Effect, Layer, Ref } from "effect"
@@ -51,6 +76,10 @@ class UserRepo extends Class.of({
     )
 }
 
+const dbLayer = Layer.succeed(Db, {
+    find: (id) => Effect.succeed(id === "1" ? { id, name: "Ada" } : undefined),
+})
+
 const lookup = Effect.gen(function*() {
     const repo = yield* UserRepo.make()
     const user = yield* repo.findById("1")
@@ -65,7 +94,7 @@ const result = await Effect.runPromise(lookup)
 // { user: { id: "1", name: "Ada" }, stats: { hits: 1 } }
 ```
 
-### Using generators
+## Using generators
 
 Use `Effect.fn` for named, traced operations, or `Effect.fnUntraced` if you just want the generator syntax for your methods. Pass `{ self: this }` to use the instance inside each generator. Inside the init hook, simply use `Effect.gen`.
 
@@ -91,22 +120,9 @@ class UserRepo extends Class.of({
 }
 ```
 
-### Build a service from a class
+Methods built this way are bound to the instance, so you can pass them directly as a callback in a pipeline. For example, `Effect.succeed("1").pipe(Effect.flatMap(repo.findById))` keeps `this` bound to `repo`.
 
-One especially useful application of `Class` is writing Effect service implementations as classes. A closure-based service factory returns functions that close over shared dependencies and state. With a class, those values become fields that methods access through `this`, and `Layer.effect` can build the service directly from `make()`.
-
-```ts
-class UserRepoService extends Context.Service<
-    UserRepoService,
-    UserRepo
->()("example/UserRepo") {}
-
-const UserRepoLive = Layer.effect(UserRepoService, UserRepo.make()).pipe(
-    Layer.provide(dbLayer),
-)
-```
-
-`Layer.effect` supplies the scope for the init hooks's finalizer.
+## Construction options
 
 ### Passing arguments to `make`
 
@@ -148,7 +164,65 @@ const program = Effect.gen(function*() {
 await Effect.runPromise(program)
 ```
 
-### Subclassing
+### More ways to call `Class.of`
+
+Call `Class.of()` with no arguments when the class has no effectful fields. It works the same as `Class.of({})`.
+
+```ts
+import { Context, Effect, Ref } from "effect"
+import { Class } from "effect-class"
+
+class Greeter extends Class.of() {
+    readonly greeting = "Hello"
+}
+
+const greeter = await Effect.runPromise(Greeter.make())
+```
+
+Pass a single effect that returns an object so you can resolve shared dependencies once before computing the fields.
+
+```ts
+class Counter extends Class.of(
+    Effect.gen(function*() {
+        const count = yield* Ref.make(0)
+        return { count, increment: Ref.update(count, n => n + 1) }
+    })
+) {}
+
+const counter = await Effect.runPromise(Counter.make())
+```
+
+Pass a function that returns an effect when building the fields also needs arguments from `make()`.
+
+```ts
+class Queue extends Class.of(
+    Effect.fnUntraced(function*(name: string) {
+        const jobs = yield* Ref.make<ReadonlyArray<string>>([])
+        return { name, jobs }
+    })
+) {}
+
+const queue = await Effect.runPromise(Queue.make("emails"))
+```
+
+## Build a service from a class
+
+One useful application of `Class` is writing Effect service implementations as classes. A closure-based service factory returns functions that close over shared dependencies and state. With a class, those values become fields that methods access through `this`, and `Layer.effect` can build the service directly from `make()`.
+
+The layer supplies the scope for the init hook's finalizer, so the repository is cleaned up when the layer's scope closes.
+
+```ts
+class UserRepoService extends Context.Service<
+    UserRepoService,
+    UserRepo
+>()("example/UserRepo") {}
+
+const UserRepoLive = Layer.effect(UserRepoService, UserRepo.make()).pipe(
+    Layer.provide(dbLayer),
+)
+```
+
+## Subclassing
 
 Classes can be extended normally without any additional setup. However, if you need to add new or override effectful fields in the subclass, use `Parent.extend({...})` instead.
 
@@ -167,7 +241,7 @@ class NamedUserRepo extends UserRepo.extend({
 }
 ```
 
-### Generic classes
+## Generic classes
 
 ```ts
 import { Effect, Ref } from "effect"
@@ -175,12 +249,18 @@ import { Class } from "effect-class"
 
 // A base class expression cannot reference the class's own type parameters,
 // so the captures are typed with `any` and the fields are narrowed with `declare`.
-class Store<T> extends Class.of((initial: ReadonlyArray<any> = []) => ({
-    items: Ref.make<ReadonlyArray<any>>(initial),
-})) {
-    // Narrowing with `declare` makes TypeScript treat `items` as declared here, so it
-    // must only be read lazily (in closures or getters), not in a field initializer.
+class Store<T> extends Class.of(
+    (initial: ReadonlyArray<any> = []) => ({
+        items: Ref.make<ReadonlyArray<any>>(initial),
+    })
+) {
+    // Narrow the inherited field type without emitting a new field.
     declare readonly items: Ref.Ref<ReadonlyArray<T>>
+
+    // Optional factory that infers the item type from the initial array.
+    static from<T>(initial: ReadonlyArray<T>) {
+        return Store.make<Store<T>>(initial)
+    }
 
     readonly add = (item: T) => Ref.update(this.items, (items) => [...items, item])
     get all() {
@@ -190,23 +270,21 @@ class Store<T> extends Class.of((initial: ReadonlyArray<any> = []) => ({
         Effect.map(this.all, (items) => items.find(predicate))
 }
 
-interface User {
-    readonly id: number
-    readonly name: string
-}
-
 const program = Effect.gen(function*() {
-    // Pass the instance type explicitly, otherwise T is inferred as unknown
+    // The factory infers Store<number> from the initial array.
+    const numbers = yield* Store.from([1, 2])
+    yield* numbers.add(42)
+    yield* Effect.log(yield* numbers.all)
+
+    // To use make directly, supply the instance type explicitly.
     const users = yield* Store.make<Store<User>>([{ id: 1, name: "Ada" }])
     yield* users.add({ id: 2, name: "Grace" })
 
     const grace = yield* users.find((user) => user.name === "Grace")
     yield* Effect.log(grace)
-
-    const numbers = yield* Store.make<Store<number>>()
-    yield* numbers.add(42)
-    yield* Effect.log(yield* numbers.all)
 })
 
 await Effect.runPromise(program)
 ```
+
+Find more [runnable examples on GitHub](https://github.com/Thiladev/effect-class/tree/master/packages/effect-class/example).
