@@ -1,6 +1,8 @@
 # effect-class
 
 [![npm version](https://img.shields.io/npm/v/effect-class)](https://www.npmjs.com/package/effect-class)
+[![npm monthly downloads](https://img.shields.io/npm/dm/effect-class)](https://www.npmjs.com/package/effect-class)
+[![Lint](https://github.com/Thiladev/effect-class/actions/workflows/lint.yaml/badge.svg)](https://github.com/Thiladev/effect-class/actions/workflows/lint.yaml)
 [![Effect 4](https://img.shields.io/badge/Effect-4-blue)](https://effect.website/)
 
 `effect-class` provides helpers for using TypeScript class syntax with [Effect](https://effect.website/). Use it when constructing a class instance requires running effects, such as resolving a dependency or allocating state.

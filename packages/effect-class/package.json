@@ -1,7 +1,7 @@
 {
   "name": "effect-class",
   "description": "Write effectful classes",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "sideEffects": false,
   "keywords": ["effect", "effect-ts", "services", "dependency-injection", "class"],
