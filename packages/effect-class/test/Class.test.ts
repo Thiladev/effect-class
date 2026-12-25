@@ -397,6 +397,35 @@ describe("Class.extend with effects and functions", () => {
         expect<Equal<Parameters<typeof Child.make>, [_name: string, size?: number]>>(true).toBe(true)
     })
 
+    test("an optional child argument cannot weaken a required parent argument", () => {
+        class Parent extends Class.of((name: string) => ({ name: Effect.succeed(name) })) {}
+        class Child extends Parent.extend((name?: string) => ({ copy: Effect.succeed(name) })) {}
+        class Longer extends Parent.extend((_name?: string, size?: number) => ({ size: Effect.succeed(size) })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [name: string]>>(true).toBe(true)
+        expect<Equal<Parameters<typeof Longer.make>, [name: string, size?: number]>>(true).toBe(true)
+        // @ts-expect-error The parent still requires a name.
+        void Child.make()
+        // @ts-expect-error An optional size does not make the name optional.
+        void Longer.make(undefined, 1)
+    })
+
+    test("a shorter child can require an optional parent argument", () => {
+        class Parent extends Class.of((name?: string, size?: number) => Effect.succeed({ name, size })) {}
+        class Child extends Parent.extend((name: string) => Effect.succeed({ label: name })) {}
+        class Optional extends Parent.extend((name?: string) => Effect.succeed({ label: name })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [name: string, size?: number]>>(true).toBe(true)
+        expect<Equal<Parameters<typeof Optional.make>, [name?: string, size?: number]>>(true).toBe(true)
+    })
+
+    test("a rest parameter preserves required arguments and narrows the remaining values", () => {
+        class Parent extends Class.of((name: string, ...tags: string[]) => Effect.succeed({ name, tags })) {}
+        class Child extends Parent.extend((...args: ("a" | "b")[]) => Effect.succeed({ args })) {}
+
+        expect<Equal<Parameters<typeof Child.make>, [name: "a" | "b", ...tags: ("a" | "b")[]]>>(true).toBe(true)
+    })
+
     test("child without arguments keeps the parent's optional arguments", () => {
         class Parent extends Class.of((name?: string) => ({ name: Effect.succeed(name) })) {}
         class Child extends Parent.extend(() => ({ extra: Effect.succeed(true) })) {}

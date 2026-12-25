@@ -72,9 +72,18 @@ export declare namespace Class {
                 ? MergeSource<S, S2>
                 : (...args: MergeArgs<Args<S>, Args<S2>>) => MergeSource<Source<S>, Source<S2>>
 
-        type MergeArgs<A extends any[], B extends any[]> = Required<A> extends [...Required<B>, any, ...any[]]
-            ? { [I in keyof A]: I extends keyof B ? A[I] & B[I] : A[I] }
-            : { [I in keyof B]: I extends keyof A ? A[I] & B[I] : B[I] }
+        type Tail<T extends unknown[]> = T extends [unknown?, ...infer Rest] ? Rest : never
+
+        // An argument is optional only when both specs allow omitting it.
+        type MergeHead<A extends unknown[], B extends unknown[]> = [[], []] extends [A, B]
+            ? [(A[0] & B[0])?]
+            : [A[0] & B[0]]
+
+        type MergeArgs<A extends unknown[], B extends unknown[]> = A extends [] ? B
+            : B extends [] ? A
+            : "0" extends keyof A | keyof B
+                ? [...MergeHead<A, B>, ...MergeArgs<Tail<A>, Tail<B>>]
+                : Array<A[number] & B[number]>
 
         type MergeSource<A, B> = A extends AnyEffectSource
             ? MergeEffects<A, B>
