@@ -42,10 +42,26 @@ describe("Hook", () => {
     class Inherits extends GrandChild {}
 
     test("an overriding init can widen the error and requirement types", () => {
-        expect<Equal<ReturnType<typeof Parent.make<Parent>>, Effect.Effect<Parent, never, never>>>(true).toBe(true)
-        expect<Equal<ReturnType<typeof Child.make<Child>>, Effect.Effect<Child, never, Db>>>(true).toBe(true)
-        expect<Equal<ReturnType<typeof GrandChild.make<GrandChild>>, Effect.Effect<GrandChild, SetupError, Db>>>(true).toBe(true)
-        expect<Equal<ReturnType<typeof Inherits.make<Inherits>>, Effect.Effect<Inherits, SetupError, Db>>>(true).toBe(true)
+        const parent = Parent.make()
+        const child = Child.make()
+        const grandChild = GrandChild.make()
+        const inherits = Inherits.make()
+
+        expect<Equal<typeof parent, Effect.Effect<Parent, never, never>>>(true).toBe(true)
+        expect<Equal<typeof child, Effect.Effect<Child, never, Db>>>(true).toBe(true)
+        expect<Equal<typeof grandChild, Effect.Effect<GrandChild, SetupError, Db>>>(true).toBe(true)
+        expect<Equal<typeof inherits, Effect.Effect<Inherits, SetupError, Db>>>(true).toBe(true)
+    })
+
+    test("make preserves init requirements when specializing a generic class", () => {
+        class Job<T> extends GrandChild {
+            readonly results: T[] = []
+        }
+
+        const job = (Job<number>).make()
+        expect<Equal<typeof job, Effect.Effect<Job<number>, SetupError, Db>>>(true).toBe(true)
+        // @ts-expect-error An explicit instance type cannot erase the hook.
+        void Job.make<object>()
     })
 
     test("overrides run through super, parent first", async () => {
@@ -67,7 +83,8 @@ describe("Hook", () => {
                 return Hook.make(Effect.void)
             }
         }
-        expect<Equal<ReturnType<typeof Quiet.make<Quiet>>, Effect.Effect<Quiet, never, never>>>(true).toBe(true)
+        const quiet = Quiet.make()
+        expect<Equal<typeof quiet, Effect.Effect<Quiet, never, never>>>(true).toBe(true)
     })
 
     test("an init must return a Hook", () => {

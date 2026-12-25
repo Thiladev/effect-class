@@ -21,10 +21,14 @@ extends Pipeable.Pipeable {
     readonly [spec]: S
     new(fields: Class.Fields<S>): I
 
-    make<T>(
-        this: new(fields: Class.Fields<S>) => T,
+    make<Self extends new(fields: Class.Fields<S>) => I>(
+        this: Self,
         ...args: Class.Args<S>
-    ): Effect.Effect<T, Class.SpecError<S> | Class.InitError<T>, Class.SpecServices<S> | Class.InitServices<T>>
+    ): Effect.Effect<
+        InstanceType<Self>,
+        Class.SpecError<S> | Class.InitError<InstanceType<Self>>,
+        Class.SpecServices<S> | Class.InitServices<InstanceType<Self>>
+    >
 
     extend<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.AnySpec = {}>(
         this: Self,

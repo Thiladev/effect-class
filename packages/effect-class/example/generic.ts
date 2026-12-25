@@ -11,7 +11,7 @@ class Store<T> extends Class.of((initial: ReadonlyArray<any> = []) => ({
     declare readonly items: Ref.Ref<ReadonlyArray<T>>
 
     static from<T>(initial: ReadonlyArray<T>) {
-        return Store.make<Store<T>>(initial)
+        return (Store<T>).make(initial)
     }
 
     readonly add = (item: T) => Ref.update(this.items, (items) => [...items, item])
@@ -29,7 +29,7 @@ interface User {
 }
 
 const program = Effect.gen(function*() {
-    const users = yield* Store.make<Store<User>>([{ id: 1, name: "Ada" }])
+    const users = yield* (Store<User>).make([{ id: 1, name: "Ada" }])
     yield* users.add({ id: 2, name: "Grace" })
 
     const grace = yield* users.find((user) => user.name === "Grace")
