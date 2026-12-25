@@ -90,6 +90,18 @@ describe("Class.of", () => {
 })
 
 describe("Class.of with a function returning a record", () => {
+    test("make keeps errors and services from distinct branches of a union", () => {
+        const invalid = { error: Effect.fail("invalid") }
+        const valid = { settings: Settings }
+        class Job extends Class.of((ok: boolean) => ok ? valid : invalid) {}
+        class Child extends Job.extend({ error: Effect.fail(404) }) {}
+
+        const job = Job.make(true)
+        const child = Child.make(false)
+        expect<Equal<typeof job, Effect.Effect<Job, string, Settings>>>(true).toBe(true)
+        expect<Equal<typeof child, Effect.Effect<Child, number, Settings>>>(true).toBe(true)
+    })
+
     test("make passes its arguments to the function", async () => {
         const calls: Array<[string, number]> = []
 

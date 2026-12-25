@@ -44,16 +44,13 @@ export declare namespace Class {
     export type AnySpec = AnySource | ((...args: any[]) => AnySource)
 
     export type Source<S> = S extends (...args: any[]) => infer R ? R : S
+    export type SourceEffects<S> = S extends Effect.Effect<any, any, any> ? S : S[keyof S]
     export type Args<S> = S extends (...args: infer A) => any ? A : []
     export type Fields<S> = Source<S> extends Effect.Effect<infer A, any, any>
         ? Readonly<A>
         : { readonly [K in keyof Source<S>]: Effect.Success<Source<S>[K]> }
-    export type SpecError<S> = Source<S> extends Effect.Effect<any, infer E, any>
-        ? E
-        : Effect.Error<Source<S>[keyof Source<S>]>
-    export type SpecServices<S> = Source<S> extends Effect.Effect<any, any, infer R>
-        ? R
-        : Effect.Services<Source<S>[keyof Source<S>]>
+    export type SpecError<S> = Effect.Error<SourceEffects<Source<S>>>
+    export type SpecServices<S> = Effect.Services<SourceEffects<Source<S>>>
 
     export type InitError<T> = T extends { readonly [init]: infer H } ? Hook.Hook.Error<H> : never
     export type InitServices<T> = T extends { readonly [init]: infer H } ? Hook.Hook.Services<H> : never
@@ -73,19 +70,23 @@ export declare namespace Class {
             ? S2
             : [S, S2] extends [AnySource, AnySource]
                 ? MergeSource<S, S2>
-                : (...args: MergeArgs<Args<S>, Args<S2>>) => MergeSource<S, S2>
+                : (...args: MergeArgs<Args<S>, Args<S2>>) => MergeSource<Source<S>, Source<S2>>
 
         type MergeArgs<A extends any[], B extends any[]> = Required<A> extends [...Required<B>, any, ...any[]]
             ? { [I in keyof A]: I extends keyof B ? A[I] & B[I] : A[I] }
             : { [I in keyof B]: I extends keyof A ? A[I] & B[I] : B[I] }
 
-        type MergeSource<S, S2> = [Source<S>, Source<S2>] extends [AnyRecordSource, AnyRecordSource]
-            ? Omit<Source<S>, keyof Source<S2>> & Source<S2>
-            : Effect.Effect<
-                Omit<Fields<S>, keyof Fields<S2>> & Fields<S2>,
-                SpecError<S> | SpecError<S2>,
-                SpecServices<S> | SpecServices<S2>
-            >
+        type MergeSource<A, B> = A extends AnyEffectSource
+            ? MergeEffects<A, B>
+            : B extends AnyEffectSource
+                ? MergeEffects<A, B>
+                : Omit<A, keyof B> & B
+
+        type MergeEffects<S, S2> = Effect.Effect<
+            Omit<Fields<S>, keyof Fields<S2>> & Fields<S2>,
+            SpecError<S> | SpecError<S2>,
+            SpecServices<S> | SpecServices<S2>
+        >
 
         type IsEmpty<S> = S extends (...args: any[]) => any
             ? false
