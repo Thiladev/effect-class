@@ -155,14 +155,18 @@ class EffectClassImpl {
         return Pipeable.pipeArguments(this, arguments)
     }
 
-    constructor(fields: Record<string, unknown>) {
-        for (const [key, value] of Object.entries(fields))
+    constructor(fields: Record<PropertyKey, unknown>) {
+        for (const key of Reflect.ownKeys(fields)) {
+            if (!Object.prototype.propertyIsEnumerable.call(fields, key))
+                continue
+
             Object.defineProperty(this, key, {
-                value,
+                value: fields[key],
                 writable: false,
                 enumerable: true,
                 configurable: false,
             })
+        }
     }
 
     get [init]() {

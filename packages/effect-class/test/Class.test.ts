@@ -53,6 +53,20 @@ describe("Class.of", () => {
         expect(instance.suffix).toBe("override")
     })
 
+    test("symbol fields are resolved and installed as readonly properties", async () => {
+        const key = Symbol("id")
+        class FromRecord extends Class.of({ [key]: Effect.succeed(1) }) {}
+        class FromEffect extends Class.of(Effect.succeed({ [key]: 2 })) {}
+
+        const record = await Effect.runPromise(FromRecord.make())
+        const effect = await Effect.runPromise(FromEffect.make())
+        const direct = new FromRecord({ [key]: 3 })
+
+        expect([record[key], effect[key], direct[key]]).toEqual([1, 2, 3])
+        expect(Reflect.set(record, key, 4)).toBe(false)
+        expect(Reflect.deleteProperty(record, key)).toBe(false)
+    })
+
     test("a failed capture returns the original error before construction", async () => {
         const failure = new Error("capture failed")
         let constructed = false
