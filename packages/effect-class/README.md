@@ -259,7 +259,7 @@ class Store<T> extends Class.of(
 
     // Optional factory that infers the item type from the initial array.
     static from<T>(initial: ReadonlyArray<T>) {
-        return Store.make<Store<T>>(initial)
+        return (Store<T>).make(initial)
     }
 
     readonly add = (item: T) => Ref.update(this.items, (items) => [...items, item])
@@ -276,8 +276,8 @@ const program = Effect.gen(function*() {
     yield* numbers.add(42)
     yield* Effect.log(yield* numbers.all)
 
-    // To use make directly, supply the instance type explicitly.
-    const users = yield* Store.make<Store<User>>([{ id: 1, name: "Ada" }])
+    // Specialize Store before calling make directly.
+    const users = yield* (Store<User>).make([{ id: 1, name: "Ada" }])
     yield* users.add({ id: 2, name: "Grace" })
 
     const grace = yield* users.find((user) => user.name === "Grace")
