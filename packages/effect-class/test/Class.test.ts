@@ -84,6 +84,22 @@ describe("Class.of", () => {
         expect(constructed).toBe(false)
     })
 
+    test("explicit capture types require a matching specification", async () => {
+        type Named = { name: Effect.Effect<string> }
+        class Parent extends Class.of({ id: Effect.succeed(1) }) {}
+
+        // @ts-expect-error A type argument alone cannot supply a capture.
+        void Class.of<Named>()
+        // @ts-expect-error An extension must supply the declared captures too.
+        void Parent.extend<typeof Parent, Named>()
+
+        const spec = { name: Effect.succeed("Ada") }
+        const User = Class.of<Named>(spec)
+        const Child = Parent.extend<typeof Parent, Named>(spec)
+        expect((await Effect.runPromise(User.make())).name).toBe("Ada")
+        expect((await Effect.runPromise(Child.make())).name).toBe("Ada")
+    })
+
     test("no argument is the same as an empty record", async () => {
         const Empty = Class.of()
         const EmptyRecord = Class.of({})

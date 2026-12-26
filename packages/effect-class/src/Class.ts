@@ -30,9 +30,13 @@ extends Pipeable.Pipeable {
         Class.SpecServices<S> | Class.InitServices<InstanceType<Self>>
     >
 
-    extend<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.AnySpec = {}>(
+    extend<Self extends abstract new(fields: Class.Fields<S>) => any>(
         this: Self,
-        spec?: Class.extend.Compatible<S, S2>,
+        spec?: undefined,
+    ): Class.extend.Result<Self, Class.extend.Merge<S, {}>, Class.Fields<{}>>
+    extend<Self extends abstract new(fields: Class.Fields<S>) => any, const S2 extends Class.AnySpec>(
+        this: Self,
+        spec: Class.extend.Compatible<S, S2>,
     ): Class.extend.Result<Self, Class.extend.Merge<S, S2>, Class.Fields<S2>>
 }
 
@@ -198,4 +202,12 @@ const merge = (parent: Class.AnySource, child: Class.AnySource): Class.AnySource
 
 export const Root = EffectClassImpl as Class<{}, Instance<{}, never, never>>
 
-export const of = <const S extends Class.AnySpec = {}>(spec: S = {} as S) => Root.extend(spec)
+export declare namespace of {
+    export type FromSpec<S> = Class.extend.Result<typeof Root, S, Class.Fields<S>>
+}
+
+export function of(spec?: undefined): of.FromSpec<{}>
+export function of<const S extends Class.AnySpec>(spec: S): of.FromSpec<S>
+export function of<S extends Class.AnySpec>(spec?: S) {
+    return Root.extend(spec ?? {})
+}
