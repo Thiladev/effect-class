@@ -9,7 +9,7 @@
     "prepare": "effect-tsgo patch --typescript --no-oxlint",
     "lint:tsc": "turbo lint:tsc",
     "lint:biome": "turbo lint:biome",
-    "changeset": "changeset version && bun install",
+    "changeset": "changeset version",
     "build": "turbo build",
     "pack": "turbo pack",
     "clean:cache": "turbo clean:cache",
