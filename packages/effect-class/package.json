@@ -2,6 +2,7 @@
   "name": "effect-class",
   "description": "Write effectful classes",
   "version": "0.2.0",
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "keywords": ["effect", "effect-ts", "services", "dependency-injection", "class"],
