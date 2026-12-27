@@ -7,7 +7,7 @@
 
 `effect-class` provides helpers for using TypeScript class syntax with [Effect](https://effect.website/). Use it when constructing a class instance requires running effects, such as resolving a dependency or allocating state.
 
-[Quick start](#quick-start) · [Lifecycle hooks](#lifecycle-hooks) · [Construction options](#construction-options) · [Build a service](#build-a-service-from-a-class) · [Subclassing](#subclassing) · [Generic classes](#generic-classes)
+[Changelog](https://github.com/Thiladev/effect-class/blob/master/packages/effect-class/CHANGELOG.md) · [Quick start](#quick-start) · [Lifecycle hooks](#lifecycle-hooks) · [Construction options](#construction-options) · [Build a service](#build-a-service-from-a-class) · [Subclassing](#subclassing) · [Generic classes](#generic-classes)
 
 ## Installation
 

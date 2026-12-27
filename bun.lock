@@ -17,7 +17,7 @@
     },
     "packages/effect-class": {
       "name": "effect-class",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "devDependencies": {
         "effect": "^4.2.1",
       },
