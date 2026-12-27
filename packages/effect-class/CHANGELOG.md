@@ -1,24 +1,29 @@
 # effect-class
 
+## 0.2.1
+
+### Patch Changes
+
+- No library changes since 0.2.0.
+
 ## 0.2.0
 
 ### Minor Changes
 
-- **Breaking:** `make` no longer takes the instance type as its type argument. Specialize the class instead:
-
+- **Breaking:** if you call `make` on a generic class with a type argument, put the type on the class instead. `make` no longer accepts the instance type.
+  
   ```ts
+  // Given a generic class: class Store<T> extends Class.of(...) {}
+  
   // Before
-  Store.make<Store<User>>(users)
-
+  const users = Store.make<Store<User>>([{ id: 1, name: "Ada" }])
+  
   // After
-  ;(Store<User>).make(users)
+  const users = (Store<User>).make([{ id: 1, name: "Ada" }])
   ```
-
-- When `extend` merges two specs that take arguments, an argument is now optional only if both specs allow omitting it.
-- Add the `Class.Class.SourceEffects` type.
-- Add API documentation with examples to `Class` and `Hook`.
-
-### Patch Changes
-
-- Install symbol-keyed fields on instances. They were previously dropped.
-- Fix error and service inference for specs whose branches return different effects.
+  
+  Also fixed:
+  
+  - Fields with symbol keys are now set on instances. They were silently dropped.
+  - Error and service types are now correct when a spec returns different fields from different branches.
+  - `make` arguments are now typed correctly on a class that extends another one taking arguments.
